@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# datasets and models (too large for GitHub)
+data/*
+!data/.gitkeep
+*.pt
+*.pth
