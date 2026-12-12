@@ -46,7 +46,7 @@ FIELDS = [
 
 def parse_args():
     p = argparse.ArgumentParser()
-    p.add_argument("--scenario", default="normal", choices=["low", "normal", "high"])
+    p.add_argument("--scenario", default="normal", choices=["low", "normal", "high", "peak"])
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--gui", action="store_true", help="show SUMO GUI")
     return p.parse_args()
