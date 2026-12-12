@@ -2,12 +2,15 @@
 Fixed-Time baseline.
 
 Runs SUMO with its default fixed signal timer (no control from us) on one
-traffic scenario and saves summary metrics to results/summary.csv.
+traffic scenario and saves:
+    results/run_summary.csv                          (one row per run, appended)
+    results/traffic_data_<controller>_<scenario>.csv (time-series, shared schema)
 
 Usage (from repo root):
     python evaluation/run_fixedtime.py --scenario normal
     python evaluation/run_fixedtime.py --scenario low
     python evaluation/run_fixedtime.py --scenario high
+    python evaluation/run_fixedtime.py --scenario peak
     python evaluation/run_fixedtime.py --scenario normal --gui
 """
 
@@ -24,9 +27,13 @@ NET = os.path.join(ROOT, "simulation", "network", "grid.net.xml")
 ROUTES_DIR = os.path.join(ROOT, "simulation", "routes")
 RESULTS_DIR = os.path.join(ROOT, "results")
 RAW_DIR = os.path.join(RESULTS_DIR, "raw")
-SUMMARY_CSV = os.path.join(RESULTS_DIR, "summary.csv")
+SUMMARY_CSV = os.path.join(RESULTS_DIR, "run_summary.csv")
 
 CONTROLLER = "fixed_time"
+
+# The 4 real intersections of the 2x2 grid. netgenerate also put (useless)
+# traffic lights on the 8 boundary nodes; those are switched off at start.
+INNER_TLS = ["A0", "A1", "B0", "B1"]
 DEMAND_END = 3600      # vehicles are inserted during the first 3600 s
 MAX_STEPS = 7200       # safety cap so the run can never loop forever
 
@@ -52,10 +59,17 @@ def parse_args():
     return p.parse_args()
 
 
-def get_incoming_lanes():
-    """Unique incoming lanes of all traffic lights."""
-    lanes = []
+def disable_boundary_lights():
+    """Switch off the traffic lights on boundary nodes (keep only INNER_TLS)."""
     for tls_id in traci.trafficlight.getIDList():
+        if tls_id not in INNER_TLS:
+            traci.trafficlight.setProgram(tls_id, "off")
+
+
+def get_incoming_lanes():
+    """Unique incoming lanes of the 4 real intersections."""
+    lanes = []
+    for tls_id in INNER_TLS:
         lanes.extend(traci.trafficlight.getControlledLanes(tls_id))
     return list(dict.fromkeys(lanes))
 
@@ -70,6 +84,70 @@ def parse_tripinfo(path):
     waits = [float(t.get("waitingTime")) for t in trips]
     n = len(trips)
     return n, sum(durations) / n, sum(waits) / n
+
+
+TRAFFIC_FIELDS = [
+    "time",
+    "intersection_id",
+    "approach",
+    "vehicle_count",
+    "queue",
+    "avg_speed",
+    "waiting_time",
+]
+LOG_INTERVAL = 10  # seconds between samples
+
+
+class TrafficLogger:
+    """
+    Writes the shared time-series schema every LOG_INTERVAL seconds.
+
+    Column definitions:
+      time            simulation time in seconds
+      intersection_id traffic light id (A0, A1, B0, B1)
+      approach        incoming lane id (e.g. A1A0_0)
+      vehicle_count   vehicles on the lane at that moment
+      queue           halting vehicles (speed < 0.1 m/s) on the lane
+      avg_speed       mean speed in m/s; empty lane -> lane speed limit
+      waiting_time    SUMO lane waiting time: sum of the current waiting times
+                      of all vehicles on the lane (seconds)
+    """
+
+    def __init__(self, path, interval=LOG_INTERVAL):
+        self.interval = interval
+        self.lanes = {}
+        self.free_speed = {}
+        for tls in INNER_TLS:
+            lanes = list(dict.fromkeys(traci.trafficlight.getControlledLanes(tls)))
+            self.lanes[tls] = lanes
+            for lane in lanes:
+                self.free_speed[lane] = traci.lane.getMaxSpeed(lane)
+
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        self.path = path
+        self.file = open(path, "w", newline="")
+        self.writer = csv.writer(self.file)
+        self.writer.writerow(TRAFFIC_FIELDS)
+
+    def sample(self, step):
+        if step % self.interval != 0:
+            return
+        now = traci.simulation.getTime()
+        for tls, lanes in self.lanes.items():
+            for lane in lanes:
+                count = traci.lane.getLastStepVehicleNumber(lane)
+                queue = traci.lane.getLastStepHaltingNumber(lane)
+                if count > 0:
+                    speed = traci.lane.getLastStepMeanSpeed(lane)
+                else:
+                    speed = self.free_speed[lane]
+                wait = traci.lane.getWaitingTime(lane)
+                self.writer.writerow(
+                    [now, tls, lane, count, queue, round(speed, 2), round(wait, 2)]
+                )
+
+    def close(self):
+        self.file.close()
 
 
 def append_row(row):
@@ -106,7 +184,12 @@ def main():
 
     print(f"Running {CONTROLLER} on '{args.scenario}' traffic (seed {args.seed})...")
     traci.start(cmd)
+    disable_boundary_lights()
 
+    traffic_csv = os.path.join(
+        RESULTS_DIR, f"traffic_data_{CONTROLLER}_{args.scenario}.csv"
+    )
+    logger = TrafficLogger(traffic_csv)
     lanes = get_incoming_lanes()
     queue_sum = 0
     steps = 0
@@ -118,6 +201,7 @@ def main():
         traci.simulationStep()
         steps += 1
 
+        logger.sample(steps)
         queue_sum += sum(traci.lane.getLastStepHaltingNumber(l) for l in lanes)
         teleports += traci.simulation.getStartingTeleportNumber()
 
@@ -127,6 +211,7 @@ def main():
 
     end_time = traci.simulation.getTime()
     traci.close()  # tripinfo file is completed on close
+    logger.close()
 
     n_trips, avg_travel, avg_wait = parse_tripinfo(tripinfo)
 
@@ -147,7 +232,8 @@ def main():
     print("\n--- RESULT ---")
     for k, v in row.items():
         print(f"{k}: {v}")
-    print(f"\nSaved to {SUMMARY_CSV}")
+    print(f"\nSaved summary to {SUMMARY_CSV}")
+    print(f"Saved time-series to {traffic_csv}")
 
 
 if __name__ == "__main__":
