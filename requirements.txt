@@ -1,0 +1,8 @@
+traci
+sumolib
+pandas
+numpy
+matplotlib
+torch
+streamlit
+plotly
