@@ -1,5 +1,0 @@
-controller,scenario,seed,vehicles_total,throughput_3600s,avg_travel_time_s,avg_waiting_time_s,avg_queue_per_step,teleports,sim_end_time_s
-fixed_time,normal,42,1200,1171,76.86,22.48,7.17,0,3712.0
-fixed_time,low,42,720,704,76.52,23.13,4.45,0,3710.0
-fixed_time,high,42,2400,2355,81.5,24.44,15.34,0,3713.0
-fixed_time,peak,42,4800,4657,101.18,34.57,41.95,0,3805.0
