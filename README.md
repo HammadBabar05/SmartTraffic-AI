@@ -1,211 +1,277 @@
-
 # SmartTraffic-AI
 
 **Intelligent Traffic Congestion Prediction and Signal Optimization**
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.11.9-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
-![SUMO](https://img.shields.io/badge/SUMO-Simulation-green)
-![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?logo=streamlit&logoColor=white)
+![SUMO](https://img.shields.io/badge/SUMO-1.29.0-green)
 ![Status](https://img.shields.io/badge/Status-In%20Development-orange)
 
 ## Overview
 
-Most traffic signals operate using fixed timings or react only to traffic currently present at an intersection. SmartTraffic-AI explores whether predicting upcoming traffic conditions can help traffic signal controllers make better decisions.
+SmartTraffic-AI investigates whether short-term traffic prediction and
+neighbouring-intersection information can improve
+reinforcement-learning-based traffic signal control.
 
-The project combines traffic forecasting, reinforcement learning, and SUMO traffic simulation.
+The project builds a simulated closed loop in SUMO:
 
-Its three main objectives are:
+**Predict → Decide → Act**
 
-1. **Predict:** Forecast short-term traffic conditions using a Spatio-Temporal Graph Convolutional Network (STGCN).
-2. **Optimize:** Use a Deep Q-Network (DQN) agent with a Max-Pressure-style reward to select traffic signal phases.
-3. **Evaluate:** Compare signal control performance with and without predicted traffic information.
+1.  **Predict:** A GRU model forecasts the mean vehicle count for each
+    incoming approach over the next 60 seconds, using recent SUMO
+    traffic data.
+2.  **Decide:** A DQN controller selects whether to keep the current
+    signal phase or switch to the other green phase. Its state can
+    include current traffic, predicted demand, neighbouring queues and
+    downstream-road occupancy.
+3.  **Act:** A safety layer enforces minimum/maximum green times and
+    yellow transitions before the selected signal phase is applied.
 
-The main hypothesis is that traffic prediction can improve intelligent traffic signal optimization.
+The project evaluates the contribution of prediction and additional
+traffic information through controlled comparisons and an ablation
+study. No improvement is assumed in advance; results will be reported as
+measured.
 
-## Project Approach
+## Research Question
 
-### Experiment 1: Traffic Prediction Benchmark
+Does adding short-term traffic prediction and neighbouring-intersection
+information to a DQN signal controller reduce average travel time,
+average waiting time and queue length compared with Fixed-Time,
+MaxPressure and a DQN that uses current traffic only?
 
-Evaluate the following prediction approaches using the public PeMSD7 traffic dataset:
+This project does not claim a new algorithm. Its contribution is a
+controlled experimental comparison with an ablation study.
 
-- Historical Average (HA)
-- Long Short-Term Memory (LSTM)
-- Spatio-Temporal Graph Convolutional Network (STGCN)
+## Scope and Experiments
 
-### Experiment 2: SUMO-Based Traffic Signal Optimization
+The core experiment uses a **2×2 SUMO network** with traffic signals at
+the four inner intersections: A0, A1, B0 and B1.
 
-- Generate traffic data using a custom SUMO road network.
-- Train the traffic prediction model on generated data.
-- Integrate predicted traffic information into the RL agent's state.
-- Compare conventional and learning-based signal control methods.
+The project uses seven traffic scenarios: `low`, `normal`, `high`,
+`peak`, `morning_peak`, `sudden_surge` and `imbalance`. Each scenario is
+generated with separate seeds.
 
-The two experiments are kept separate because public dataset sensors do not directly map to the custom SUMO network.
+### Prediction
 
-## Features and Implementation Status
+-   **Main model:** GRU, trained on traffic data generated in SUMO.
+-   **Baselines:** Persistence and Historical Average.
+-   **Input:** Previous 12 samples (2 minutes), sampled every 10
+    seconds, with vehicle count, queue, average speed and waiting time
+    for 32 incoming lanes.
+-   **Target:** Mean vehicle count per approach over the next 6 samples
+    (60 seconds).
+-   **Evaluation:** MAE and RMSE, reported by scenario.
 
-| Feature | Status |
-|---|---|
-| Traffic prediction benchmark: HA, LSTM, STGCN | Planned |
-| SUMO traffic simulation | In Development |
-| FixedTime and MaxPressure baselines | Planned |
-| DQN agent with pressure-based reward | Planned |
-| Prediction-augmented DQN | Planned |
-| Prediction ablation study | Planned |
-| Streamlit traffic dashboard | Prototype Available |
+The public PeMSD7 dataset is not used because the predictor is trained
+on data from the SUMO network used by the controller.
 
-## Technology Stack
+### Signal Control
 
-- Python 3.10 or 3.11
-- PyTorch
-- SUMO and TraCI
-- SUMO-RL
-- Stable-Baselines3
-- Pandas and NumPy
-- Matplotlib
-- Streamlit
-- Plotly
+The planned controller comparison is:
 
-Model training may be performed using Google Colab.
+  Controller    Information used
+  ------------- ----------------------------------------------------
+  Fixed-Time    Fixed signal timings
+  MaxPressure   Current traffic pressure
+  DQN-A         Current traffic
+  DQN-B         Current traffic + predicted demand
+  DQN-C         DQN-B + neighbouring-intersection queues
+  DQN-D         DQN-C + downstream occupancy and spillback penalty
 
-## Repository Structure
+All adaptive controllers follow the same decision interval and safety
+rules: decisions every 10 seconds, minimum green of 10 seconds, maximum
+green of 60 seconds, and a yellow phase on every switch.
 
-```text
-SmartTraffic-AI/
-│
-├── dashboard/
-│   ├── app.py
-│   └── sample_traffic.csv
-│
-├── data/
-│   └── datasets and generated traffic data
-│
-├── docs/
-│   ├── ResearchPapers/
-│   └── research_comparison.md
-│
-├── notebooks/
-│   └── experiments and Colab notebooks
-│
-├── prediction/
-│   └── traffic prediction models
-│
-├── results/
-│   └── evaluation metrics and plots
-│
-├── rl/
-│   └── reinforcement learning and signal control
-│
-├── requirements.txt
-└── README.md
-```
+If the DQN go/no-go gate is not passed, the roadmap's Plan B replaces
+the DQN variants with prediction-aware MaxPressure and an equivalent
+ablation.
 
-## Getting Started
+### Network Expansion
 
-### 1. Prerequisites
-
-Install:
-
-- Python 3.10 or 3.11
-- Git
-- SUMO (required for traffic simulation experiments)
-
-SUMO installation guide: https://sumo.dlr.de/docs/Installing/index.html
-
-### 2. Clone the Repository
-
-```bash
-git clone https://github.com/HammadBabar05/SmartTraffic-AI.git
-cd SmartTraffic-AI
-```
-
-### 3. Create a Virtual Environment
-
-```bash
-python -m venv venv
-```
-
-Activate it on Windows:
-
-```bash
-venv\Scripts\activate
-```
-
-### 4. Install Dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 5. Run the Dashboard
-
-From the project root directory:
-
-```bash
-streamlit run dashboard/app.py
-```
-
-The dashboard will be available at:
-
-```text
-http://localhost:8501
-```
-
-The current dashboard prototype generates sample traffic data for demonstration when no sample CSV is present.
-
-## Dashboard
-
-The Streamlit dashboard provides:
-
-- Vehicle count monitoring
-- Queued vehicle metrics
-- Average traffic speed
-- Average waiting time
-- Intersection selection
-- Traffic volume trend visualization
-- Traffic data table
-
-The dashboard currently uses demonstration data. Integration with actual SUMO simulation output is part of the project development.
+A 3×3 network experiment is conditional on passing the 20 December
+go/no-go gate. If the gate is not passed, the 3×3 experiment is reported
+as a limitation rather than treated as completed work.
 
 ## Evaluation
 
-| Experiment | Compared Methods | Metrics |
-|---|---|---|
-| Traffic Prediction | HA, LSTM, STGCN | MAE, RMSE, MAPE |
-| Signal Optimization | FixedTime, MaxPressure, DQN, DQN + Prediction | Average Travel Time, Queue Length, Throughput |
+All controllers are evaluated on the same final test seeds (101--105),
+across all seven scenarios. Test seeds are not used for training or
+tuning.
 
-## Research Foundation
+  -----------------------------------------------------------------------
+  Evaluation area         Comparison              Metrics
+  ----------------------- ----------------------- -----------------------
+  Prediction              GRU, Persistence,       MAE, RMSE
+                          Historical Average      
 
-The project draws on research in traffic forecasting and intelligent signal control:
+  Signal control          Fixed-Time,             Average travel time,
+                          MaxPressure, DQN-A,     average waiting time,
+                          DQN-B, DQN-C, DQN-D     average queue
 
-1. STGCN (2018) – Spatio-temporal traffic forecasting.
-2. PressLight (2019) – Max-Pressure-based reinforcement learning.
-3. CoLight (2019) – Network-level cooperation for traffic signal control.
-4. PRLight (2023) – Predictive reinforcement learning for traffic signal control.
+  Secondary traffic       All controllers         Throughput, spillback
+  measures                                        samples, teleports
+  -----------------------------------------------------------------------
 
-A detailed research comparison is available in `docs/research_comparison.md`.
+Results are reported as mean ± standard deviation over test seeds, per
+scenario. The ablation compares DQN-A → DQN-B → DQN-C → DQN-D so the
+effect of each added information source can be examined.
 
-## Limitations
+## Tech Stack and Environment
 
-- Traffic simulation is performed using SUMO rather than live city traffic feeds.
-- The current dashboard uses sample data for demonstration.
-- Prediction and reinforcement learning integration is still under development.
-- Final performance conclusions will be reported after experiments are completed.
+-   Python 3.11.9
+-   SUMO 1.29.0, TraCI and sumolib
+-   PyTorch for GRU and DQN components
+-   pandas and NumPy for data handling
+-   Matplotlib and Plotly for analysis and visualisation
+-   Streamlit for the dashboard
+-   Google Colab with a T4 GPU is allowed for GRU training; SUMO and DQN
+    training run on local laptops.
+
+Dependencies are listed in `requirements.txt`. Each team member should
+use a local virtual environment (`venv/`), which is not committed to
+Git.
+
+### Local Setup
+
+``` bash
+python -m venv venv
+```
+
+Activate the environment:
+
+**Windows (PowerShell):**
+
+``` powershell
+.\venv\Scripts\Activate.ps1
+```
+
+**macOS / Linux:**
+
+``` bash
+source venv/bin/activate
+```
+
+Install the project dependencies:
+
+``` bash
+pip install -r requirements.txt
+```
+
+Install and configure SUMO 1.29.0 separately, including access to its
+TraCI and sumolib Python modules.
+
+### Dashboard
+
+Run the Streamlit dashboard from the repository root:
+
+``` bash
+streamlit run dashboard/app.py
+```
+
+The current dashboard skeleton uses sample traffic data for
+demonstration. It is not yet a live connection to SUMO or the final
+experiment results.
+
+## Repository Structure
+
+The agreed target structure and ownership are:
+
+``` text
+SmartTraffic-AI/
+├── simulation/     network and scenario generators, route files
+├── evaluation/     controller runners and experiment scripts
+├── control/        MaxPressure, environment and DQN controller
+├── prediction/     GRU dataset, training and prediction interface
+├── analysis/       result tables, charts and decision explanations
+├── dashboard/      Streamlit application
+├── docs/           roadmap, data notes, methodology and results
+├── results/        run summaries and decision logs
+├── models/         trained models (shared separately; not committed)
+└── notebooks/      notebooks and experiments
+```
+
+Large training datasets, model files and per-run CSV files are not
+committed to Git. They are shared through the team drive, with their
+location and naming documented in `docs/DATA.md`.
 
 ## Team Responsibilities
 
-| Team Member | Responsibilities |
-|---|---|
-| Hammad | SUMO simulation, network setup, evaluation and baselines |
-| Hanzala | Traffic prediction models and notebooks |
-| Noreeza | Dashboard, documentation and project configuration |
+  -----------------------------------------------------------------------
+  Member                              Ownership
+  ----------------------------------- -----------------------------------
+  Hammad (Person 1)                   `simulation/`, `evaluation/`,
+                                      `control/max_pressure.py`,
+                                      `control/env.py`
+
+  Hanzala (Person 2)                  `prediction/`, `notebooks/`,
+                                      `control/dqn_agent.py`,
+                                      `control/train_dqn.py`
+
+  Nooreza (Person 3)                  `dashboard/`, `docs/`, `analysis/`,
+                                      root files including `README.md`,
+                                      `requirements.txt` and `.gitignore`
+  -----------------------------------------------------------------------
+
+Each member edits their assigned folders. Changes to another member's
+ownership area, shared interfaces or root files require the agreement
+specified in `docs/ROADMAP.md`.
+
+## Project Status and Schedule
+
+The working period is 13--25 December 2026, with code freeze on 25
+December. The reserve period (26--30 December) is for reruns, bug fixes
+and demo rehearsal; no new features are planned.
+
+The project is currently in development. Final performance results will
+be added after the experiments are completed. See `docs/ROADMAP.md` for
+the agreed day-by-day plan, gates, interfaces and fallback plan.
+
+## Limitations and Exclusions
+
+-   Traffic is simulated in SUMO; this is not a live traffic monitoring
+    system.
+-   STGCN training, graph-attention networks, YOLO camera detection,
+    emergency-vehicle priority, weather features and real road networks
+    are outside the agreed project scope.
+-   CoLight is discussed as related work; this project uses simple
+    neighbouring-queue features rather than graph attention.
+-   The 3×3 experiment is conditional on passing the specified gate.
+-   The project tests whether prediction and neighbouring information
+    help; positive results are not guaranteed.
+
+## Related Work
+
+The project draws on prior work in traffic forecasting and signal
+control:
+
+-   **STGCN (Yu et al., 2018):** related work on spatio-temporal traffic
+    forecasting; not implemented in this project.
+-   **PressLight (Wei et al., 2019):** informs the pressure-based
+    state/reward ideas and MaxPressure baseline.
+-   **CoLight (Wei et al., 2019):** motivates considering neighbouring
+    intersections; this project uses explicit neighbour-queue features,
+    not graph attention.
+-   **PRLight (2023):** closely related work on prediction-assisted
+    traffic signal control.
+
+See [`docs/research_comparison.md`](docs/research_comparison.md) for the
+detailed comparison.
 
 ## Results
 
-Experimental results will be added after model training, simulation and evaluation are completed.
+Results will be added after model training, simulation and evaluation
+are complete. The short technical summary and final measured findings
+will be maintained in `docs/RESULTS.md`.
 
-## Project Status
+## References
 
-**Currently in development.**
-
-SmartTraffic-AI aims to investigate how predicted traffic conditions can improve reinforcement learning-based traffic signal optimization.
+1.  Yu, B., Yin, H. and Zhu, Z. (2018). *Spatio-Temporal Graph
+    Convolutional Networks: A Deep Learning Framework for Traffic
+    Forecasting.* IJCAI.
+2.  Wei, H. et al. (2019). *PressLight: Learning Max Pressure Control to
+    Coordinate Traffic Signals in Arterial Network.* KDD.
+3.  Wei, H. et al. (2019). *CoLight: Learning Network-level Cooperation
+    for Traffic Signal Control.* CIKM.
+    https://doi.org/10.1145/3357384.3357902
+4.  Han, X. et al. (2023). *Mitigating Action Hysteresis in Traffic
+    Signal Control with Traffic Predictive Reinforcement Learning.* KDD.
