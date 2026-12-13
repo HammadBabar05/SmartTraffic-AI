@@ -227,3 +227,6 @@ data/*
 !data/.gitkeep
 *.pt
 *.pth
+simulation/network/inspection.*
+results/raw/
+results/traffic_data_*.csv
