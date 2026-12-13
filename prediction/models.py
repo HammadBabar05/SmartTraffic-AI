@@ -3,42 +3,56 @@ import torch
 import torch.nn as nn
 
 
-def historical_average_predict(X: np.ndarray) -> np.ndarray:
+def persistence_predict(X_raw: np.ndarray) -> np.ndarray:
     """
-    Historical Average (HA) baseline.
-    Predicts t+1 as the mean across the previous `window_size` steps.
-    X shape: (samples, window_size, num_nodes)
-    Returns: (samples, num_nodes)
+    Persistence baseline (Section 7.3):
+    Predicts future 60 s mean vehicle_count as the last observed vehicle_count (t = -1, feature 0).
+    X_raw shape: (samples, 12, 32, 4) -> returns (samples, 32)
     """
-    return np.mean(X, axis=1)
+    return X_raw[:, -1, :, 0]
+
+
+def historical_average_predict(X_raw: np.ndarray) -> np.ndarray:
+    """
+    Historical Average (HA) baseline (Section 7.3):
+    Predicts future 60 s mean vehicle_count as the mean of the 12 input steps (feature 0).
+    X_raw shape: (samples, 12, 32, 4) -> returns (samples, 32)
+    """
+    return X_raw[:, :, :, 0].mean(axis=1)
 
 
 def compute_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
     """
-    Computes MAE and RMSE in original physical units (mph for PeMSD7(M)).
+    Computes MAE and RMSE in vehicle count units (Section 7.3).
     """
     mae = float(np.mean(np.abs(y_true - y_pred)))
     rmse = float(np.sqrt(np.mean((y_true - y_pred) ** 2)))
     return {"MAE": mae, "RMSE": rmse}
 
 
-class TrafficGRU(nn.Module):
+class SumoTrafficGRU(nn.Module):
     """
-    Lightweight multi-node GRU forecaster.
-    Maps (batch, seq_len, num_nodes) -> (batch, num_nodes) for t+1 prediction.
+    GRU predictor for SmartTraffic-AI (Section 7.3).
+    Maps (batch, 12, 32, 4) -> (batch, 32) predicted mean vehicle_count over next 60 s.
     """
 
-    def __init__(self, num_nodes: int, hidden_size: int = 64, num_layers: int = 1):
+    def __init__(self, num_lanes: int = 32, num_features: int = 4, hidden_size: int = 128, num_layers: int = 2):
         super().__init__()
         self.gru = nn.GRU(
-            input_size=num_nodes,
+            input_size=num_lanes * num_features,
             hidden_size=hidden_size,
             num_layers=num_layers,
             batch_first=True,
+            dropout=0.1 if num_layers > 1 else 0.0,
         )
-        self.fc = nn.Linear(hidden_size, num_nodes)
+        self.head = nn.Sequential(
+            nn.Linear(hidden_size, 64),
+            nn.ReLU(),
+            nn.Linear(64, num_lanes),
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
-        out, _ = self.gru(x)
-        last_step = out[:, -1, :]
-        return self.fc(last_step)
+        b, t, l, f = x.shape
+        x_flat = x.reshape(b, t, l * f)
+        out, _ = self.gru(x_flat)
+        return self.head(out[:, -1, :])
