@@ -254,7 +254,7 @@ control:
 -   **PRLight (2023):** closely related work on prediction-assisted
     traffic signal control.
 
-See [`docs/papers_comparison.md`](docs/research_comparison.md) for the
+See [`docs/papers_comparison.md`](docs/papers_comparison.md) for the
 detailed comparison.
 
 ## Results
@@ -275,3 +275,7 @@ will be maintained in `docs/RESULTS.md`.
     https://doi.org/10.1145/3357384.3357902
 4.  Han, X. et al. (2023). *Mitigating Action Hysteresis in Traffic
     Signal Control with Traffic Predictive Reinforcement Learning.* KDD.
+
+
+
+
