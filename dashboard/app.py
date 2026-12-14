@@ -12,39 +12,29 @@ st.set_page_config(
     layout="wide"
 )
 
+# Dashboard heading
 st.title("🚦 SmartTraffic-AI")
-st.subheader("Intelligent Traffic Congestion Prediction and Signal Optimization")
+st.subheader(
+    "Intelligent Traffic Congestion Prediction and Signal Optimization"
+)
 st.write("Monitor traffic conditions across simulated road intersections.")
 
-# CSV file location
-DATA_FILE = Path(__file__).parent / "sample_traffic.csv"
+# Actual SUMO traffic CSV
+DATA_FILE = (
+    Path(__file__).parent.parent
+    / "results"
+    / "traffic_data_fixed_time_normal.csv"
+)
 
-# Create sample CSV if it does not exist
+# Check CSV availability
 if not DATA_FILE.exists():
-    rows = []
+    st.error(f"Traffic data file not found: {DATA_FILE}")
+    st.stop()
 
-    for time in range(0, 60, 5):
-        for intersection in ["A0", "A1", "B0", "B1"]:
-            for approach in ["North", "South", "East", "West"]:
-                base = 10 + (time // 5) + (ord(intersection[0]) - 65) * 3
-                vehicle_count = base + ["North", "South", "East", "West"].index(approach) * 2
-
-                rows.append({
-                    "time": time,
-                    "intersection_id": intersection,
-                    "approach": approach,
-                    "vehicle_count": vehicle_count,
-                    "queue": max(0, vehicle_count // 3),
-                    "avg_speed": max(5, 40 - vehicle_count * 0.5),
-                    "waiting_time": vehicle_count * 1.5
-                })
-
-    pd.DataFrame(rows).to_csv(DATA_FILE, index=False)
-
-# Load traffic data
+# Load CSV
 df = pd.read_csv(DATA_FILE)
 
-# Validate required columns
+# Required columns
 required_columns = [
     "time",
     "intersection_id",
@@ -59,47 +49,280 @@ if not all(column in df.columns for column in required_columns):
     st.error("CSV file does not match the required traffic data schema.")
     st.stop()
 
+# Prepare numeric data
+numeric_columns = [
+    "time",
+    "vehicle_count",
+    "queue",
+    "avg_speed",
+    "waiting_time"
+]
+
+for column in numeric_columns:
+    df[column] = pd.to_numeric(df[column], errors="coerce")
+
+df = df.dropna(subset=required_columns).copy()
+
+if df.empty:
+    st.error("No valid traffic records found in the CSV.")
+    st.stop()
+
+df["intersection_id"] = df["intersection_id"].astype(str)
+df["approach"] = df["approach"].astype(str)
+
 # Sidebar filters
 st.sidebar.header("Dashboard Filters")
 
-intersections = ["All"] + sorted(df["intersection_id"].unique().tolist())
+intersections = ["All"] + sorted(
+    df["intersection_id"].unique().tolist()
+)
 
 selected_intersection = st.sidebar.selectbox(
     "Select Intersection",
     intersections
 )
 
-if selected_intersection != "All":
-    filtered_df = df[df["intersection_id"] == selected_intersection]
-else:
+if selected_intersection == "All":
     filtered_df = df.copy()
+else:
+    filtered_df = df[
+        df["intersection_id"] == selected_intersection
+    ].copy()
 
-# Latest traffic snapshot
+# Calculate latest simulation snapshot
 latest_time = filtered_df["time"].max()
-latest_data = filtered_df[filtered_df["time"] == latest_time]
 
-# Key performance indicators
+latest_data = filtered_df[
+    filtered_df["time"] == latest_time
+]
+
+# Find latest active vehicle snapshot
+vehicle_by_time = (
+    filtered_df.groupby("time")["vehicle_count"].sum()
+)
+
+active_vehicle_times = vehicle_by_time[
+    vehicle_by_time > 0
+]
+
+if not active_vehicle_times.empty:
+    latest_vehicle_time = active_vehicle_times.index.max()
+    latest_vehicle_data = filtered_df[
+        filtered_df["time"] == latest_vehicle_time
+    ]
+else:
+    latest_vehicle_time = latest_time
+    latest_vehicle_data = latest_data
+
+# Find latest active queue snapshot
+queue_by_time = filtered_df.groupby("time")["queue"].sum()
+
+active_queue_times = queue_by_time[
+    queue_by_time > 0
+]
+
+if not active_queue_times.empty:
+    latest_queue_time = active_queue_times.index.max()
+    latest_queue_data = filtered_df[
+        filtered_df["time"] == latest_queue_time
+    ]
+else:
+    latest_queue_time = latest_time
+    latest_queue_data = latest_data
+
+# Latest simulation overview
+st.divider()
+st.header("Latest Simulation Overview")
+
+st.caption(f"Final simulation timestamp: {latest_time:.0f} seconds")
+
 col1, col2, col3, col4 = st.columns(4)
 
-col1.metric("Vehicles", int(latest_data["vehicle_count"].sum()))
-col2.metric("Queued Vehicles", int(latest_data["queue"].sum()))
-col3.metric("Average Speed", f"{latest_data['avg_speed'].mean():.1f} m/s")
-col4.metric("Average Waiting", f"{latest_data['waiting_time'].mean():.1f} sec")
+col1.metric(
+    "Vehicle Count",
+    int(latest_data["vehicle_count"].sum())
+)
+
+col2.metric(
+    "Queued Vehicles",
+    int(latest_data["queue"].sum())
+)
+
+col3.metric(
+    "Average Speed",
+    f"{latest_data['avg_speed'].mean():.2f} m/s"
+)
+
+col4.metric(
+    "Average Waiting Time",
+    f"{latest_data['waiting_time'].mean():.2f} sec"
+)
 
 st.divider()
 
-# Traffic trend chart
-st.subheader("Traffic Volume Over Time")
+# Latest vehicle count by intersection
+st.header("Latest Vehicle Count by Intersection")
+
+st.caption(
+    f"Final simulation snapshot: {latest_time:.0f} seconds"
+)
+
+vehicle_summary = (
+    latest_data.groupby("intersection_id", as_index=False)
+    ["vehicle_count"].sum()
+)
+
+vehicle_chart = px.bar(
+    vehicle_summary,
+    x="intersection_id",
+    y="vehicle_count",
+    color="intersection_id",
+    text="vehicle_count",
+    title="Final Vehicle Count at Each Intersection",
+    category_orders={
+        "intersection_id": sorted(df["intersection_id"].unique())
+    },
+    labels={
+        "intersection_id": "Intersection",
+        "vehicle_count": "Number of Vehicles"
+    }
+)
+
+vehicle_chart.update_traces(textposition="outside")
+vehicle_chart.update_layout(
+    yaxis_range=[
+        0,
+        max(1, vehicle_summary["vehicle_count"].max() + 2)
+    ],
+    showlegend=False
+)
+
+st.plotly_chart(vehicle_chart, use_container_width=True)
+
+# Latest queue by intersection
+st.header("Latest Queue Monitoring")
+
+queue_summary = (
+    latest_data.groupby("intersection_id", as_index=False)
+    ["queue"].sum()
+)
+
+queue_chart = px.bar(
+    queue_summary,
+    x="intersection_id",
+    y="queue",
+    color="intersection_id",
+    text="queue",
+    title="Final Queue Length at Each Intersection",
+    category_orders={
+        "intersection_id": sorted(df["intersection_id"].unique())
+    },
+    labels={
+        "intersection_id": "Intersection",
+        "queue": "Queued Vehicles"
+    }
+)
+
+queue_chart.update_traces(textposition="outside")
+queue_chart.update_layout(
+    yaxis_range=[
+        0,
+        max(1, queue_summary["queue"].max() + 2)
+    ],
+    showlegend=False
+)
+
+st.plotly_chart(queue_chart, use_container_width=True)
+
+st.divider()
+
+# Latest active vehicle snapshot
+st.header("Latest Active Traffic Snapshot")
+
+st.caption(
+    f"Most recent timestamp with vehicles present: "
+    f"{latest_vehicle_time:.0f} seconds"
+)
+
+active_vehicle_summary = (
+    latest_vehicle_data.groupby("intersection_id", as_index=False)
+    ["vehicle_count"].sum()
+)
+
+active_vehicle_chart = px.bar(
+    active_vehicle_summary,
+    x="intersection_id",
+    y="vehicle_count",
+    color="intersection_id",
+    text="vehicle_count",
+    title="Vehicle Count During Latest Active Traffic",
+    labels={
+        "intersection_id": "Intersection",
+        "vehicle_count": "Number of Vehicles"
+    }
+)
+
+active_vehicle_chart.update_traces(textposition="outside")
+active_vehicle_chart.update_layout(showlegend=False)
+
+st.plotly_chart(
+    active_vehicle_chart,
+    use_container_width=True
+)
+
+# Latest active queue snapshot
+st.subheader("Latest Active Queue Snapshot")
+
+st.caption(
+    f"Most recent timestamp with a non-zero queue: "
+    f"{latest_queue_time:.0f} seconds"
+)
+
+active_queue_summary = (
+    latest_queue_data.groupby("intersection_id", as_index=False)
+    ["queue"].sum()
+)
+
+active_queue_chart = px.bar(
+    active_queue_summary,
+    x="intersection_id",
+    y="queue",
+    color="intersection_id",
+    text="queue",
+    title="Queue Length During Latest Active Queue",
+    labels={
+        "intersection_id": "Intersection",
+        "queue": "Queued Vehicles"
+    }
+)
+
+active_queue_chart.update_traces(textposition="outside")
+active_queue_chart.update_layout(showlegend=False)
+
+st.plotly_chart(
+    active_queue_chart,
+    use_container_width=True
+)
+
+st.divider()
+
+# Vehicle count over time
+st.header("Traffic Volume Over Time")
+
+traffic_trend = (
+    filtered_df.groupby(
+        ["time", "intersection_id"],
+        as_index=False
+    )["vehicle_count"].sum()
+)
 
 traffic_chart = px.line(
-    filtered_df.groupby(
-        ["time", "intersection_id"], as_index=False
-    )["vehicle_count"].sum(),
+    traffic_trend,
     x="time",
     y="vehicle_count",
     color="intersection_id",
     markers=True,
-    title="Vehicle Count by Intersection"
+    title="Vehicle Count by Intersection Over Time"
 )
 
 traffic_chart.update_layout(
@@ -108,10 +331,51 @@ traffic_chart.update_layout(
     legend_title="Intersection"
 )
 
-st.plotly_chart(traffic_chart, use_container_width=True)
+st.plotly_chart(
+    traffic_chart,
+    use_container_width=True
+)
 
-# Traffic data table
-st.subheader("Traffic Data")
-st.dataframe(filtered_df, use_container_width=True)
+# Queue over time
+st.header("Queue Length Over Time")
 
-st.caption("SmartTraffic-AI | Simulated traffic data for demonstration.")
+queue_trend = (
+    filtered_df.groupby(
+        ["time", "intersection_id"],
+        as_index=False
+    )["queue"].sum()
+)
+
+queue_time_chart = px.line(
+    queue_trend,
+    x="time",
+    y="queue",
+    color="intersection_id",
+    markers=True,
+    title="Queue Length by Intersection Over Time"
+)
+
+queue_time_chart.update_layout(
+    xaxis_title="Time (seconds)",
+    yaxis_title="Queued Vehicles",
+    legend_title="Intersection"
+)
+
+st.plotly_chart(
+    queue_time_chart,
+    use_container_width=True
+)
+
+# Detailed traffic records
+st.header("Traffic Data")
+
+st.dataframe(
+    filtered_df.sort_values(
+        ["time", "intersection_id", "approach"]
+    ),
+    use_container_width=True
+)
+
+st.caption(
+    "SmartTraffic-AI | Actual SUMO simulation traffic data."
+)

@@ -254,7 +254,7 @@ control:
 -   **PRLight (2023):** closely related work on prediction-assisted
     traffic signal control.
 
-See [`docs/research_comparison.md`](docs/research_comparison.md) for the
+See [`docs/papers_comparison.md`](docs/research_comparison.md) for the
 detailed comparison.
 
 ## Results
