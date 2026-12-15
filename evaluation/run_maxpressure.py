@@ -2,7 +2,7 @@
 MaxPressure runner.
 
 Runs the same scenarios as run_fixedtime.py, but the signals are controlled
-by control/max_pressure.py. Results are appended to results/summary.csv in
+by control/max_pressure.py. Results are appended to results/run_summary.csv in
 exactly the same format, so controllers can be compared directly.
 
 Usage (from repo root):
@@ -30,11 +30,17 @@ from run_fixedtime import (  # noqa: E402
     RESULTS_DIR,
     ROUTES_DIR,
     SUMMARY_CSV,
+    LOG_INTERVAL,
+    GRID,
     TrafficLogger,
     append_row,
     disable_boundary_lights,
+    find_routes,
     get_incoming_lanes,
+    get_internal_lanes,
     parse_tripinfo,
+    run_tag,
+    spillback_in_sample,
 )
 from control.max_pressure import MaxPressureController  # noqa: E402
 
@@ -43,9 +49,7 @@ CONTROLLER = "max_pressure"
 
 def parse_args():
     p = argparse.ArgumentParser()
-    p.add_argument(
-        "--scenario", default="normal", choices=["low", "normal", "high", "peak"]
-    )
+    p.add_argument("--scenario", default="normal")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--gui", action="store_true", help="show SUMO GUI")
     return p.parse_args()
@@ -53,12 +57,13 @@ def parse_args():
 
 def main():
     args = parse_args()
-    routes = os.path.join(ROUTES_DIR, f"{args.scenario}.rou.xml")
+    routes = find_routes(args.scenario, args.seed)
     if not os.path.exists(routes):
         raise SystemExit(f"Route file not found: {routes}")
 
     os.makedirs(RAW_DIR, exist_ok=True)
-    tripinfo = os.path.join(RAW_DIR, f"{CONTROLLER}_{args.scenario}.tripinfo.xml")
+    tag = run_tag(args.scenario, args.seed)
+    tripinfo = os.path.join(RAW_DIR, f"{CONTROLLER}_{tag}.tripinfo.xml")
 
     sumo_bin = "sumo-gui" if args.gui else "sumo"
     cmd = [
@@ -79,10 +84,12 @@ def main():
 
     controller = MaxPressureController(INNER_TLS, min_green=10, max_green=60)
     traffic_csv = os.path.join(
-        RESULTS_DIR, f"traffic_data_{CONTROLLER}_{args.scenario}.csv"
+        RESULTS_DIR, f"traffic_data_{CONTROLLER}_{tag}.csv"
     )
     logger = TrafficLogger(traffic_csv)
     lanes = get_incoming_lanes()
+    internal_lanes = get_internal_lanes()
+    spillback_samples = 0
 
     queue_sum = 0
     steps = 0
@@ -95,6 +102,8 @@ def main():
 
         controller.step()  # our controller decides the signals here
         logger.sample(steps)
+        if steps % LOG_INTERVAL == 0 and spillback_in_sample(internal_lanes):
+            spillback_samples += 1
 
         queue_sum += sum(traci.lane.getLastStepHaltingNumber(l) for l in lanes)
         teleports += traci.simulation.getStartingTeleportNumber()
@@ -112,12 +121,14 @@ def main():
     row = {
         "controller": CONTROLLER,
         "scenario": args.scenario,
+        "grid": GRID,
         "seed": args.seed,
         "vehicles_total": n_trips,
         "throughput_3600s": arrived_by_demand_end,
         "avg_travel_time_s": round(avg_travel, 2),
         "avg_waiting_time_s": round(avg_wait, 2),
         "avg_queue_per_step": round(queue_sum / max(steps, 1), 2),
+        "spillback_samples": spillback_samples,
         "teleports": teleports,
         "sim_end_time_s": end_time,
     }

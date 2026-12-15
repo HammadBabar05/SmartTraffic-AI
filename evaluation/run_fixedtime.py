@@ -30,6 +30,12 @@ RAW_DIR = os.path.join(RESULTS_DIR, "raw")
 SUMMARY_CSV = os.path.join(RESULTS_DIR, "run_summary.csv")
 
 CONTROLLER = "fixed_time"
+GRID = 2                 # only the 2x2 network exists so far (3x3 comes later)
+# TraCI occupancy is a FRACTION (0-1) of lane length covered by vehicle bodies.
+# Stopped cars with 2.5 m gaps cannot exceed ~0.67, and in 2x2 baseline runs the
+# maximum seen was 0.42 (Fixed-Time, peak). The roadmap value 0.8 can never be
+# reached, so 0.3 is used (Fixed-Time peak: 56 of 380 samples, MaxPressure: 0).
+SPILLBACK_OCC = 0.3
 
 # The 4 real intersections of the 2x2 grid. netgenerate also put (useless)
 # traffic lights on the 8 boundary nodes; those are switched off at start.
@@ -40,12 +46,14 @@ MAX_STEPS = 7200       # safety cap so the run can never loop forever
 FIELDS = [
     "controller",
     "scenario",
+    "grid",
     "seed",
     "vehicles_total",
     "throughput_3600s",
     "avg_travel_time_s",
     "avg_waiting_time_s",
     "avg_queue_per_step",
+    "spillback_samples",
     "teleports",
     "sim_end_time_s",
 ]
@@ -53,7 +61,7 @@ FIELDS = [
 
 def parse_args():
     p = argparse.ArgumentParser()
-    p.add_argument("--scenario", default="normal", choices=["low", "normal", "high", "peak"])
+    p.add_argument("--scenario", default="normal")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--gui", action="store_true", help="show SUMO GUI")
     return p.parse_args()
@@ -72,6 +80,38 @@ def get_incoming_lanes():
     for tls_id in INNER_TLS:
         lanes.extend(traci.trafficlight.getControlledLanes(tls_id))
     return list(dict.fromkeys(lanes))
+
+
+def run_tag(scenario, seed):
+    """Suffix shared by every output file so different seeds never overwrite each other."""
+    return f"{scenario}_seed{seed}"
+
+
+def find_routes(scenario, seed):
+    """Per-seed route file. Only seed 42 may fall back to the Day 1 file."""
+    per_seed = os.path.join(ROUTES_DIR, f"{scenario}_seed{seed}.rou.xml")
+    if os.path.exists(per_seed) or seed != 42:
+        return per_seed
+    return os.path.join(ROUTES_DIR, f"{scenario}.rou.xml")
+
+
+def get_internal_lanes():
+    """Lanes that run between two controlled intersections (spillback is measured here)."""
+    incoming = set()
+    for tls in INNER_TLS:
+        incoming.update(traci.trafficlight.getControlledLanes(tls))
+    internal = []
+    for lane in sorted(incoming):
+        edge = traci.lane.getEdgeID(lane)
+        # edge id looks like "A1A0": from-node + to-node; both inner => internal road
+        if len(edge) == 4 and edge[:2] in INNER_TLS and edge[2:] in INNER_TLS:
+            internal.append(lane)
+    return internal
+
+
+def spillback_in_sample(internal_lanes):
+    """True if any internal lane has occupancy >= SPILLBACK_OCC (fraction) right now."""
+    return any(traci.lane.getLastStepOccupancy(l) >= SPILLBACK_OCC for l in internal_lanes)
 
 
 def parse_tripinfo(path):
@@ -162,12 +202,13 @@ def append_row(row):
 
 def main():
     args = parse_args()
-    routes = os.path.join(ROUTES_DIR, f"{args.scenario}.rou.xml")
+    routes = find_routes(args.scenario, args.seed)
     if not os.path.exists(routes):
         raise SystemExit(f"Route file not found: {routes}")
 
     os.makedirs(RAW_DIR, exist_ok=True)
-    tripinfo = os.path.join(RAW_DIR, f"{CONTROLLER}_{args.scenario}.tripinfo.xml")
+    tag = run_tag(args.scenario, args.seed)
+    tripinfo = os.path.join(RAW_DIR, f"{CONTROLLER}_{tag}.tripinfo.xml")
 
     sumo_bin = "sumo-gui" if args.gui else "sumo"
     cmd = [
@@ -187,10 +228,12 @@ def main():
     disable_boundary_lights()
 
     traffic_csv = os.path.join(
-        RESULTS_DIR, f"traffic_data_{CONTROLLER}_{args.scenario}.csv"
+        RESULTS_DIR, f"traffic_data_{CONTROLLER}_{tag}.csv"
     )
     logger = TrafficLogger(traffic_csv)
     lanes = get_incoming_lanes()
+    internal_lanes = get_internal_lanes()
+    spillback_samples = 0
     queue_sum = 0
     steps = 0
     arrived_by_demand_end = 0
@@ -202,6 +245,8 @@ def main():
         steps += 1
 
         logger.sample(steps)
+        if steps % LOG_INTERVAL == 0 and spillback_in_sample(internal_lanes):
+            spillback_samples += 1
         queue_sum += sum(traci.lane.getLastStepHaltingNumber(l) for l in lanes)
         teleports += traci.simulation.getStartingTeleportNumber()
 
@@ -218,12 +263,14 @@ def main():
     row = {
         "controller": CONTROLLER,
         "scenario": args.scenario,
+        "grid": GRID,
         "seed": args.seed,
         "vehicles_total": n_trips,
         "throughput_3600s": arrived_by_demand_end,
         "avg_travel_time_s": round(avg_travel, 2),
         "avg_waiting_time_s": round(avg_wait, 2),
         "avg_queue_per_step": round(queue_sum / max(steps, 1), 2),
+        "spillback_samples": spillback_samples,
         "teleports": teleports,
         "sim_end_time_s": end_time,
     }

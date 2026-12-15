@@ -7,6 +7,7 @@ Idea: for every intersection, each green phase has a "pressure":
 The controller gives green to the phase with the highest pressure.
 
 Safety rules (enforced here, not by the algorithm):
+    - decisions only every `decision_interval` seconds (default 10 s)
     - minimum green time before a phase may be changed
     - maximum green time so no direction is starved
     - every switch goes through the yellow phase of the SUMO program
@@ -20,7 +21,8 @@ import traci
 
 
 class MaxPressureController:
-    def __init__(self, tls_ids, min_green=10, max_green=60):
+    def __init__(self, tls_ids, min_green=10, max_green=60, decision_interval=10):
+        self.decision_interval = decision_interval
         self.min_green = min_green
         self.max_green = max_green
 
@@ -100,13 +102,17 @@ class MaxPressureController:
             elapsed = now - st["start"]
             if elapsed < self.min_green:
                 continue
+            # Decisions are counted from the start of the green (10, 20, ... 60 s):
+            # a fixed global clock would turn min green into 16 s and max into 66 s.
+            if elapsed % self.decision_interval != 0:
+                continue
 
             current_p = self.pressure(tls, phase)
             other = [g for g in self.green_phases[tls] if g != phase][0]
             other_p = self.pressure(tls, other)
 
             switch = other_p > current_p
-            if elapsed >= self.max_green and other_p > 0:
+            if elapsed >= self.max_green:
                 switch = True
 
             if switch:
