@@ -230,3 +230,6 @@ data/*
 simulation/network/inspection.*
 results/raw/
 results/traffic_data_*.csv
+# Generated batch simulation artifacts (stored in shared Drive)
+results/runs/
+simulation/routes/*_seed*.xml
