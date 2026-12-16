@@ -379,3 +379,175 @@ st.dataframe(
 st.caption(
     "SmartTraffic-AI | Actual SUMO simulation traffic data."
 )
+
+# ============================================================
+# CONTROLLER COMPARISON VIEW
+# ============================================================
+
+st.divider()
+st.title("Controller Performance Comparison")
+st.write(
+    "Compare Fixed-Time and MaxPressure controllers "
+    "across different traffic scenarios."
+)
+
+COMPARISON_FILE = (
+    Path(__file__).parent.parent
+    / "analysis"
+    / "outputs"
+    / "comparison_summary.csv"
+)
+
+if not COMPARISON_FILE.exists():
+    st.warning("Comparison summary file not found. Run analysis/compare_results.py first.")
+else:
+    try:
+        comparison_df = pd.read_csv(
+            COMPARISON_FILE,
+            header=[0, 1],
+            index_col=[0, 1]
+        )
+
+        # Flatten multi-level column names
+        comparison_df.columns = [
+            f"{metric}_{statistic}"
+            for metric, statistic in comparison_df.columns
+        ]
+
+        comparison_df = comparison_df.reset_index()
+
+        # Scenario filter
+        available_scenarios = sorted(
+            comparison_df["scenario"].dropna().unique().tolist()
+        )
+
+        selected_scenarios = st.multiselect(
+            "Select Traffic Scenarios",
+            available_scenarios,
+            default=available_scenarios,
+            key="comparison_scenarios"
+        )
+
+        comparison_filtered = comparison_df[
+            comparison_df["scenario"].isin(selected_scenarios)
+        ].copy()
+
+        if comparison_filtered.empty:
+            st.info("Select at least one traffic scenario.")
+        else:
+            # Mean performance overview
+            st.subheader("Mean Performance Overview")
+
+            metric1, metric2, metric3, metric4 = st.columns(4)
+
+            fixed_data = comparison_filtered[
+                comparison_filtered["controller"] == "fixed_time"
+            ]
+
+            max_data = comparison_filtered[
+                comparison_filtered["controller"] == "max_pressure"
+            ]
+
+            if not fixed_data.empty and not max_data.empty:
+                metric1.metric(
+                    "Fixed-Time Avg Travel Time",
+                    f"{fixed_data['avg_travel_time_s_mean'].mean():.2f} s"
+                )
+
+                metric2.metric(
+                    "MaxPressure Avg Travel Time",
+                    f"{max_data['avg_travel_time_s_mean'].mean():.2f} s"
+                )
+
+                metric3.metric(
+                    "Fixed-Time Avg Waiting",
+                    f"{fixed_data['avg_waiting_time_s_mean'].mean():.2f} s"
+                )
+
+                metric4.metric(
+                    "MaxPressure Avg Waiting",
+                    f"{max_data['avg_waiting_time_s_mean'].mean():.2f} s"
+                )
+
+            st.divider()
+
+            # Metric selector
+            st.subheader("Performance Comparison")
+
+            metric_options = {
+                "Throughput": "throughput_3600s",
+                "Average Travel Time": "avg_travel_time_s",
+                "Average Waiting Time": "avg_waiting_time_s",
+                "Average Queue": "avg_queue_per_step",
+                "Teleports": "teleports"
+            }
+
+            selected_metric_label = st.selectbox(
+                "Select Metric",
+                list(metric_options.keys()),
+                key="comparison_metric"
+            )
+
+            selected_metric = metric_options[selected_metric_label]
+
+            # Mean comparison chart with standard deviation
+            chart = px.bar(
+                comparison_filtered,
+                x="scenario",
+                y=f"{selected_metric}_mean",
+                color="controller",
+                barmode="group",
+                error_y=f"{selected_metric}_std",
+                text=f"{selected_metric}_mean",
+                title=f"{selected_metric_label}: Fixed-Time vs MaxPressure",
+                labels={
+                    "scenario": "Traffic Scenario",
+                    f"{selected_metric}_mean": selected_metric_label,
+                    "controller": "Controller"
+                },
+                category_orders={
+                    "controller": ["fixed_time", "max_pressure"]
+                }
+            )
+
+            chart.update_traces(
+                texttemplate="%{text:.2f}",
+                textposition="outside"
+            )
+
+            chart.update_layout(
+                legend_title="Controller",
+                xaxis_title="Traffic Scenario",
+                yaxis_title=selected_metric_label
+            )
+
+            st.plotly_chart(chart, use_container_width=True)
+
+            st.divider()
+
+            # Detailed comparison table
+            st.subheader("Mean ± Standard Deviation")
+
+            display_columns = [
+                "scenario",
+                "controller",
+                "throughput_3600s_mean",
+                "throughput_3600s_std",
+                "avg_travel_time_s_mean",
+                "avg_travel_time_s_std",
+                "avg_waiting_time_s_mean",
+                "avg_waiting_time_s_std",
+                "avg_queue_per_step_mean",
+                "avg_queue_per_step_std",
+                "teleports_mean",
+                "teleports_std"
+            ]
+
+            st.dataframe(
+                comparison_filtered[display_columns].round(2),
+                use_container_width=True,
+                hide_index=True
+            )
+
+    except Exception as error:
+        st.error(f"Could not load comparison data: {error}")
