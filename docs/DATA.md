@@ -1,4 +1,4 @@
-# Simulation Dataset
+﻿# Simulation Dataset
 
 ## Dataset Overview
 
@@ -14,31 +14,44 @@ Four traffic demand scenarios are included:
 - High
 - Peak
 
-## Summary Results
+## Experimental Dataset Coverage
 
-`submission_data/summary/run_summary.csv` contains 80 valid records for Seeds 11–20.
+The complete Seeds 11-20 dataset contains:
+
+- 80 seed-level traffic CSV files
+- 80 seed-specific TripInfo XML files
+- 80 corresponding records in run_summary.csv
 
 Coverage:
 - 4 scenarios
 - 2 controllers
 - 10 seeds per controller and scenario
 
+## Summary Results
+
+The package includes run_summary.csv with 80 records for Seeds 11-20.
+
 All required metric fields are populated.
 
-## Available Raw Seed-Level Data
+## Raw Dataset Structure
 
-| Controller | Scenario | Seed |
-|---|---|---:|
-| Fixed-Time | Low | 11 |
-| Fixed-Time | Low | 12 |
-| MaxPressure | Low | 11 |
-
-Other seed-specific time-series files are not currently included.
+- seed_data/fixed_time/
+- seed_data/max_pressure/
+- raw/
+- summary/run_summary.csv
 
 ## Google Drive Dataset Package
 
-[Download SmartTraffic Seeds 11–20 Package](https://drive.google.com/file/d/1o4BcCGvaNdTFCxa0b1bpsq10NJyaA46f/view?usp=drive_link)
+[Download SmartTraffic Seeds 11-20 Complete Dataset](https://drive.google.com/file/d/1UopGWA-cDV3fZSqn3m9C0lXiIBJmSDQV/view?usp=drive_link)
 
-## Important Note
+## Verification
 
-The summary CSV contains aggregate simulation metrics. It is separate from raw seed-level time-series data. The current package contains partial raw seed-level data and must not be represented as a complete raw dataset.
+The final ZIP package was verified:
+
+- Traffic CSV files: 80
+- TripInfo XML files: 80
+- Summary records: 80
+- Missing CSV files: 0
+- Missing XML files: 0
+
+This package contains the complete raw seed-level dataset for Seeds 11-20.
