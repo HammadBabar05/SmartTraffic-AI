@@ -21,6 +21,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 # Reuse helpers and settings from the Fixed-Time runner (same folder)
+import run_fixedtime as fixedtime  # noqa: E402
+
 from run_fixedtime import (  # noqa: E402
     DEMAND_END,
     INNER_TLS,
@@ -52,11 +54,35 @@ def parse_args():
     p.add_argument("--scenario", default="normal")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--gui", action="store_true", help="show SUMO GUI")
+    p.add_argument("--routes-dir", default=None,
+                   help="optional directory containing route files")
+    p.add_argument("--results-dir", default=None,
+                   help="optional directory for this experiment's results")
     return p.parse_args()
 
 
 def main():
+    global ROUTES_DIR, RESULTS_DIR, RAW_DIR, SUMMARY_CSV
+
     args = parse_args()
+
+    if args.routes_dir:
+        fixedtime.ROUTES_DIR = os.path.abspath(args.routes_dir)
+
+    if args.results_dir:
+        fixedtime.RESULTS_DIR = os.path.abspath(args.results_dir)
+
+    fixedtime.RAW_DIR = os.path.join(fixedtime.RESULTS_DIR, "raw")
+    fixedtime.SUMMARY_CSV = os.path.join(
+        fixedtime.RESULTS_DIR, "run_summary.csv"
+    )
+
+    # Synchronize imported path variables used by this runner.
+    ROUTES_DIR = fixedtime.ROUTES_DIR
+    RESULTS_DIR = fixedtime.RESULTS_DIR
+    RAW_DIR = fixedtime.RAW_DIR
+    SUMMARY_CSV = fixedtime.SUMMARY_CSV
+
     routes = find_routes(args.scenario, args.seed)
     if not os.path.exists(routes):
         raise SystemExit(f"Route file not found: {routes}")
