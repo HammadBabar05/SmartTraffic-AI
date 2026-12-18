@@ -80,18 +80,29 @@ def count_vehicles(path):
 def move_traffic_csv(controller, scenario, seed):
     name = f"traffic_data_{controller}_{scenario}_seed{seed}.csv"
     src = os.path.join(RESULTS_DIR, name)
-    if not os.path.exists(src):
-        return False
     dest_dir = os.path.join(RUNS_DIR, controller)
+    dest = os.path.join(dest_dir, name)
+
+    if not os.path.isfile(src):
+        return False
+    if os.path.exists(dest):
+        return False
+
     os.makedirs(dest_dir, exist_ok=True)
-    os.replace(src, os.path.join(dest_dir, name))
+    os.rename(src, dest)
     return True
 
 
 def run_one(controller, scenario, seed, grid):
     """Returns (status, message). status: OK, INVALID or FAILED."""
-    cmd = [sys.executable, os.path.join(EVAL_DIR, RUNNERS[controller]),
-           "--scenario", scenario, "--seed", str(seed)]
+    cmd = [
+        sys.executable,
+        os.path.join(EVAL_DIR, RUNNERS[controller]),
+        "--scenario", scenario,
+        "--seed", str(seed),
+        "--routes-dir", ROUTES_DIR,
+        "--results-dir", RESULTS_DIR,
+    ]
     if grid != 2:
         cmd += ["--grid", str(grid)]
     proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
@@ -102,16 +113,23 @@ def run_one(controller, scenario, seed, grid):
     rows = read_summary()
     last = rows[-1] if rows else None
     if (not last or last["controller"] != controller
-            or last["scenario"] != scenario or str(last["seed"]) != str(seed)):
-        return "FAILED", "runner finished but no matching row in run_summary.csv"
+            or last["scenario"] != scenario
+            or str(last["seed"]) != str(seed)
+            or str(last.get("grid") or 2) != str(grid)):
+        return "FAILED", "runner finished but no matching row in selected summary file"
 
     problems = []
     expected = count_vehicles(route_file(scenario, seed, grid))
+
     if int(last["vehicles_total"]) != expected:
-        problems.append(f"vehicles_total {last['vehicles_total']} != {expected} in route file")
+        problems.append(
+            f"vehicles_total {last['vehicles_total']} != {expected} in route file"
+        )
     if int(last["teleports"]) != 0:
         problems.append(f"teleports = {last['teleports']}")
-    move_traffic_csv(controller, scenario, seed)
+
+    if not move_traffic_csv(controller, scenario, seed):
+        problems.append("traffic CSV missing or destination already exists")
 
     if problems:
         return "INVALID", "; ".join(problems)
@@ -124,10 +142,25 @@ def main():
     p.add_argument("--scenario", default="all", choices=["all", *SCENARIOS])
     p.add_argument("--seed", default="1", help="e.g. 1, 1-10 or 1,5,21-25")
     p.add_argument("--grid", type=int, default=2, choices=[2, 3])
+    p.add_argument("--routes-dir", default=None,
+                   help="optional directory containing route files")
+    p.add_argument("--results-dir", default=None,
+                   help="optional directory for this experiment's results")
     p.add_argument("--no-skip", action="store_true",
                    help="rerun even if the run is already in run_summary.csv")
     p.add_argument("--dry-run", action="store_true", help="only list what would run")
     args = p.parse_args()
+
+    global ROUTES_DIR, RESULTS_DIR, RUNS_DIR, SUMMARY_CSV
+
+    if args.routes_dir:
+        ROUTES_DIR = os.path.abspath(args.routes_dir)
+
+    if args.results_dir:
+        RESULTS_DIR = os.path.abspath(args.results_dir)
+
+    RUNS_DIR = os.path.join(RESULTS_DIR, "runs")
+    SUMMARY_CSV = os.path.join(RESULTS_DIR, "run_summary.csv")
 
     controllers = list(RUNNERS) if args.controller == "all" else [args.controller]
     scenarios = SCENARIOS if args.scenario == "all" else [args.scenario]

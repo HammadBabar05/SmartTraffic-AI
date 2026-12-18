@@ -64,6 +64,10 @@ def parse_args():
     p.add_argument("--scenario", default="normal")
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--gui", action="store_true", help="show SUMO GUI")
+    p.add_argument("--routes-dir", default=None,
+                   help="optional directory containing route files")
+    p.add_argument("--results-dir", default=None,
+                   help="optional directory for this experiment's results")
     return p.parse_args()
 
 
@@ -201,7 +205,19 @@ def append_row(row):
 
 
 def main():
+    global ROUTES_DIR, RESULTS_DIR, RAW_DIR, SUMMARY_CSV
+
     args = parse_args()
+
+    if args.routes_dir:
+        ROUTES_DIR = os.path.abspath(args.routes_dir)
+
+    if args.results_dir:
+        RESULTS_DIR = os.path.abspath(args.results_dir)
+
+    RAW_DIR = os.path.join(RESULTS_DIR, "raw")
+    SUMMARY_CSV = os.path.join(RESULTS_DIR, "run_summary.csv")
+
     routes = find_routes(args.scenario, args.seed)
     if not os.path.exists(routes):
         raise SystemExit(f"Route file not found: {routes}")

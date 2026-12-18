@@ -27,7 +27,7 @@ DEMAND = {
     "high": [2400],
     "peak": [4800],
     "morning_peak": [600, 1500, 2400, 2400, 1500, 600],      # 10-min slices
-    "sudden_surge": [1200] * 5 + [3600] * 2 + [1200] * 5,    # 5-min slices
+    "sudden_surge": [1200] * 5 + [4800] * 2 + [1200] * 5,    # 5-min slices
     "imbalance": [1500],
 }
 
@@ -37,9 +37,10 @@ def network_path(grid):
     return os.path.join(NETWORK_DIR, name)
 
 
-def route_path(scenario, seed, grid):
+def route_path(scenario, seed, grid, output_dir=None):
     suffix = "" if grid == 2 else f"_grid{grid}"
-    return os.path.join(ROUTES_DIR, f"{scenario}_seed{seed}{suffix}.rou.xml")
+    directory = output_dir or ROUTES_DIR
+    return os.path.join(directory, f"{scenario}_seed{seed}{suffix}.rou.xml")
 
 
 def random_trips(net, trips, routes, scenario, seed):
@@ -83,13 +84,20 @@ def imbalance_trips(net, trips, routes, seed):
                    check=True)
 
 
-def generate(scenario, seed, grid):
+def generate(scenario, seed, grid, output_dir=None):
     net = network_path(grid)
     if not os.path.exists(net):
         raise SystemExit(f"Network not found: {net} (run make_network.py first)")
-    os.makedirs(ROUTES_DIR, exist_ok=True)
-    routes = route_path(scenario, seed, grid)
+
+    directory = output_dir or ROUTES_DIR
+    os.makedirs(directory, exist_ok=True)
+    routes = route_path(scenario, seed, grid, directory)
     trips = routes.replace(".rou.xml", ".trips.xml")
+
+    if os.path.exists(routes) or os.path.exists(trips):
+        raise SystemExit(
+            f"Refusing to overwrite existing output: {routes} or {trips}"
+        )
     if scenario == "imbalance":
         imbalance_trips(net, trips, routes, seed)
     else:
@@ -110,12 +118,17 @@ def main():
     p.add_argument("--scenario", default="all", choices=["all", *DEMAND])
     p.add_argument("--seed", default="1", help="e.g. 1 or 1-25,101-105")
     p.add_argument("--grid", type=int, default=2, choices=[2, 3])
+    p.add_argument(
+        "--output-dir",
+        default=None,
+        help="Optional route output directory (default: simulation/routes)",
+    )
     args = p.parse_args()
 
     scenarios = list(DEMAND) if args.scenario == "all" else [args.scenario]
     for scenario in scenarios:
         for seed in parse_seeds(args.seed):
-            generate(scenario, seed, args.grid)
+            generate(scenario, seed, args.grid, args.output_dir)
 
 
 if __name__ == "__main__":
