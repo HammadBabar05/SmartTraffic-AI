@@ -90,3 +90,82 @@ Run:
 
 The script generates a comparison summary and charts for throughput,
 travel time, waiting time, queue, and teleports in `analysis/outputs/`.
+
+# Day 4 Validation and Test Data
+
+## Experiment configuration
+
+Network: 2x2 SUMO grid (4 intersections).
+Controllers: Fixed-Time and MaxPressure.
+Scenarios: the same 7 scenarios as Day 3 (Sudden Surge demand 1800).
+Grid setting: 2.
+Total experimental runs: 140.
+
+| Split | Seeds | Runs (7 scenarios x 2 controllers) | Use |
+|---|---|---:|---|
+| Validation | 21-25 | 70 | Model selection, hyper-parameters, go/no-go gate |
+| Test | 101-105 | 70 | Final reporting only |
+
+Test seeds (101-105) are never used for training or tuning. The Day 4 test
+runs are baselines only (Fixed-Time and MaxPressure).
+
+## Dataset location
+
+The 140 traffic CSV files are stored on the team's Google Drive, in the same
+Smart-Traffic-AI-Data/ folder as the Day 3 data:
+
+| Item | Content |
+|---|---|
+| Day_4-Validation-Test-Data/fixed_time/ | 70 CSV files |
+| Day_4-Validation-Test-Data/max_pressure/ | 70 CSV files |
+| data_manifest_day4.csv | SHA-256 checksum of every CSV (also in results/ of this repository) |
+
+To use the data, download the two folders into results/runs/<controller>/ of
+your local copy. Filename pattern (same as Day 3):
+
+traffic_data_<controller>_<scenario>_seed<N>.csv
+
+To verify a download, compare Get-FileHash <file> (SHA-256) with the Hash
+column in results/data_manifest_day4.csv.
+
+Generated run CSVs are excluded from Git by .gitignore.
+
+## Summary file
+
+results/run_summary.csv now has 422 records: 280 Day 3 records (seeds 1-20),
+140 Day 4 records (seeds 21-25 and 101-105) and 2 additional seed-42 records.
+The seed-42 records are not part of any comparison.
+
+## Data quality audit
+
+The audit checked the 140 Day 4 summary rows and the 140 traffic CSV files:
+
+Summary rows with a matching CSV file: 140 of 140.
+Extra CSV files without a summary row: 0.
+Files with incorrect headers: 0.
+Files with blank values: 0.
+Files that end before 3600 s: 0.
+Duplicate summary keys: 0.
+Runs with teleports > 0: 0.
+Rows whose vehicles_total differs from the scenario demand: 0.
+
+## How the runs were produced
+
+All 140 runs use the same runners as Day 3 (evaluation/run_batch.py). 120 runs
+(all scenarios except sudden_surge) come from an earlier local batch. Five of
+them (seed 21: low and normal with both controllers, high with Fixed-Time)
+were repeated on a fresh clone of the repository and reproduced every metric
+exactly. The 20 sudden_surge runs were run with the 1800-vehicle demand;
+earlier runs of these seeds with the old 1600-vehicle demand were discarded.
+
+## Comparison outputs
+
+Run:
+
+python analysis/compare_results.py
+python analysis/compare_results.py --split val
+python analysis/compare_results.py --split test
+
+Each run writes a comparison summary and charts to analysis/outputs/. The
+default (train, seeds 1-20) keeps the Day 3 file names; the validation and
+test outputs end in _val and _test.
