@@ -393,19 +393,59 @@ st.write(
 
 COMPARISON_FILE = (
     Path(__file__).parent.parent
-    / "analysis"
-    / "outputs"
-    / "comparison_summary.csv"
+    / "results"
+    / "run_summary.csv"
 )
 
+# Seed protocol (ROADMAP Section 7.2)
+COMPARISON_SPLITS = {
+    "Training seeds 1-20": range(1, 21),
+    "Validation seeds 21-25": range(21, 26),
+    "Test seeds 101-105 (final reporting only)": range(101, 106),
+}
+COMPARISON_METRICS = [
+    "throughput_3600s",
+    "avg_travel_time_s",
+    "avg_waiting_time_s",
+    "avg_queue_per_step",
+    "teleports",
+]
+
 if not COMPARISON_FILE.exists():
-    st.warning("Comparison summary file not found. Run analysis/compare_results.py first.")
+    st.warning("results/run_summary.csv not found.")
 else:
     try:
-        comparison_df = pd.read_csv(
-            COMPARISON_FILE,
-            header=[0, 1],
-            index_col=[0, 1]
+        selected_split = st.selectbox(
+            "Seed split",
+            list(COMPARISON_SPLITS),
+            key="comparison_split"
+        )
+
+        if selected_split.startswith("Test"):
+            st.info(
+                "Test seeds are for final reporting only. "
+                "Never use them to tune or select a model."
+            )
+
+        summary_df = pd.read_csv(COMPARISON_FILE)
+        summary_df = summary_df[
+            summary_df["seed"].isin(list(COMPARISON_SPLITS[selected_split]))
+            & (summary_df["grid"] == 2)
+        ]
+
+        if summary_df.empty:
+            st.info("No runs for this seed split in results/run_summary.csv yet.")
+            st.stop()
+
+        st.caption(
+            f"{len(summary_df)} runs over {summary_df['seed'].nunique()} seeds "
+            "(2x2 grid), from results/run_summary.csv"
+        )
+
+        comparison_df = (
+            summary_df
+            .groupby(["scenario", "controller"])[COMPARISON_METRICS]
+            .agg(["mean", "std"])
         )
 
         # Flatten multi-level column names

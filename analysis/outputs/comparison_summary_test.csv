@@ -1,0 +1,17 @@
+,,throughput_3600s,throughput_3600s,avg_travel_time_s,avg_travel_time_s,avg_waiting_time_s,avg_waiting_time_s,avg_queue_per_step,avg_queue_per_step,teleports,teleports
+,,mean,std,mean,std,mean,std,mean,std,mean,std
+scenario,controller,,,,,,,,,,
+high,fixed_time,2346.4,3.21,80.43,0.55,23.29,0.41,14.6,0.28,0.0,0.0
+high,max_pressure,2358.8,1.64,62.77,0.37,8.74,0.15,5.42,0.1,0.0,0.0
+imbalance,fixed_time,1464.0,1.73,82.08,0.81,23.24,0.64,9.3,0.26,0.0,0.0
+imbalance,max_pressure,1472.8,2.05,63.32,0.18,8.21,0.08,3.31,0.02,0.0,0.0
+low,fixed_time,705.0,1.73,77.03,1.19,22.81,0.85,4.39,0.16,0.0,0.0
+low,max_pressure,709.8,0.84,56.1,0.54,5.17,0.31,1.01,0.06,0.0,0.0
+morning_peak,fixed_time,1488.2,1.92,79.36,0.75,23.23,0.57,9.16,0.2,0.0,0.0
+morning_peak,max_pressure,1491.2,1.1,60.69,0.33,7.68,0.16,3.03,0.06,0.0,0.0
+normal,fixed_time,1175.0,2.12,77.52,0.57,22.48,0.3,7.15,0.13,0.0,0.0
+normal,max_pressure,1180.6,1.14,58.9,0.72,6.94,0.43,2.22,0.14,0.0,0.0
+peak,fixed_time,4632.6,23.61,110.59,4.11,40.26,2.57,47.58,2.16,0.0,0.0
+peak,max_pressure,4686.0,11.64,85.61,2.89,21.07,1.46,25.69,1.82,0.0,0.0
+sudden_surge,fixed_time,1774.8,2.86,88.56,2.43,28.49,1.74,13.4,0.82,0.0,0.0
+sudden_surge,max_pressure,1780.2,0.84,67.9,1.86,11.59,1.08,5.42,0.52,0.0,0.0
