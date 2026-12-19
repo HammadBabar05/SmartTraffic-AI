@@ -1,4 +1,5 @@
-﻿from pathlib import Path
+﻿import argparse
+from pathlib import Path
 
 import pandas as pd
 import matplotlib.pyplot as plt
@@ -15,8 +16,26 @@ METRICS = [
     "teleports",
 ]
 
+# Seed protocol (ROADMAP Section 7.2). The default split is "train", so
+# running the script without arguments gives the same output as before.
+SPLITS = {
+    "train": {"seeds": range(1, 21), "label": "Seeds 1-20", "suffix": ""},
+    "val": {"seeds": range(21, 26), "label": "Seeds 21-25 validation", "suffix": "_val"},
+    "test": {"seeds": range(101, 106), "label": "Seeds 101-105 test", "suffix": "_test"},
+}
+CONTROLLERS = 2
+SCENARIOS = 7
+
 
 def main():
+    parser = argparse.ArgumentParser(description="Compare controllers from run_summary.csv.")
+    parser.add_argument("--split", choices=list(SPLITS), default="train",
+                        help="seed split to summarise (default: train)")
+    args = parser.parse_args()
+    split = SPLITS[args.split]
+    seeds = list(split["seeds"])
+    suffix = split["suffix"]
+
     if not SUMMARY_FILE.exists():
         raise FileNotFoundError(f"Summary file not found: {SUMMARY_FILE}")
 
@@ -32,18 +51,20 @@ def main():
     df["seed"] = pd.to_numeric(df["seed"], errors="coerce")
     df["grid"] = pd.to_numeric(df["grid"], errors="coerce")
 
-    # Day 3 experimental dataset only; exclude the two seed-42 records.
-    df = df[df["seed"].between(1, 20) & (df["grid"] == 2)].copy()
+    # Only the chosen split on the 2x2 grid; the seed-42 records are excluded.
+    df = df[df["seed"].isin(seeds) & (df["grid"] == 2)].copy()
 
-    if len(df) != 280:
+    per_seed = SCENARIOS * CONTROLLERS
+    expected = len(seeds) * per_seed
+    if len(df) != expected:
         raise ValueError(
-            f"Expected 280 Day 3 records, found {len(df)}. "
+            f"Expected {expected} records for {split['label']}, found {len(df)}. "
             "Check the summary before generating comparisons."
         )
 
     counts = df.groupby("seed").size()
-    if not (counts == 14).all() or len(counts) != 20:
-        raise ValueError("Each seed must have exactly 14 experiment records.")
+    if not (counts == per_seed).all() or len(counts) != len(seeds):
+        raise ValueError(f"Each seed must have exactly {per_seed} experiment records.")
 
     summary = (
         df.groupby(["scenario", "controller"])[METRICS]
@@ -51,10 +72,10 @@ def main():
         .round(2)
     )
 
-    print("\nDAY 3 MEAN +/- STANDARD DEVIATION")
+    print(f"\nMEAN +/- STANDARD DEVIATION ({split['label']})")
     print(summary)
 
-    summary.to_csv(OUTPUT_DIR / "comparison_summary.csv")
+    summary.to_csv(OUTPUT_DIR / f"comparison_summary{suffix}.csv")
 
     for metric in METRICS:
         chart_data = (
@@ -66,18 +87,18 @@ def main():
         ax = chart_data.plot(
             kind="bar",
             figsize=(10, 6),
-            title=f"{metric} Comparison (Seeds 1-20, Grid 2)",
+            title=f"{metric} Comparison ({split['label']}, Grid 2)",
         )
         ax.set_xlabel("Traffic Scenario")
         ax.set_ylabel(metric)
         ax.legend(title="Controller")
         plt.xticks(rotation=0)
         plt.tight_layout()
-        plt.savefig(OUTPUT_DIR / f"{metric}_comparison.png")
+        plt.savefig(OUTPUT_DIR / f"{metric}_comparison{suffix}.png")
         plt.close()
 
     print("\nComparison completed!")
-    print(f"Records used: {len(df)}")
+    print(f"Split: {args.split} | Records used: {len(df)}")
     print(f"Output saved in: {OUTPUT_DIR}")
 
 
