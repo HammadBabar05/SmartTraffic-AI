@@ -70,9 +70,29 @@ Episode end
                                   like the baseline runners, so `summary()` is
                                   comparable with Fixed-Time and MaxPressure.
 
+Decision log (ROADMAP 7.6)
+--------------------------
+TrafficEnv(..., decision_log="results/decision_log.csv") writes one row for every
+decision the agent takes (forced max-green switches are not decisions and are not
+logged). The file is rewritten at every reset(). Columns, read by
+analysis/explain.py and the dashboard Decisions page:
+    time, intersection_id, phase_before, action, phase_after,
+    queues, predicted_demand, neighbour_queues, downstream_occupancy
+phase_before / phase_after are SUMO phase numbers (0 = North-South green, 2 = East-West
+green); a switch ends in the yellow phase, so phase_after = phase_before + 1.
+The four value columns use the compact form "N:6;E:14;S:5;W:9":
+  queues                halting vehicles on the road coming from N, E, S, W (2 lanes added)
+  neighbour_queues      raw total queue of the neighbouring intersection; a direction
+                        without neighbour is left out. Filled only with use_neighbor.
+  downstream_occupancy  occupancy (0-1) of the outgoing road. Filled only with use_spill.
+  predicted_demand      empty until use_pred exists (Day 8)
+Only values the agent could see are logged, so variant A has empty neighbour and
+downstream columns. Values are those at the moment of the decision, before the action.
+
 One environment per Python process (TraCI keeps one global connection).
 """
 
+import csv
 import os
 import shutil
 import sys
@@ -94,7 +114,14 @@ STATE_SIZE = 2 * LANES_PER_TLS + 2 + 1    # counts + queues + phase one-hot + el
 LANE_NORM = 25.0                          # ~ vehicles that fit on a 200 m lane
 NEIGHBOUR_NORM = 100.0                    # a neighbour's total queue is divided by this
 DIRECTIONS = ("N", "E", "S", "W")
+LOG_COLUMNS = ["time", "intersection_id", "phase_before", "action", "phase_after",
+               "queues", "predicted_demand", "neighbour_queues", "downstream_occupancy"]
 _NET_CACHE = {}
+
+
+def _compact(values):
+    """{'N': 6, 'E': 14} -> 'N:6;E:14' (the order N, E, S, W is kept)."""
+    return ";".join(f"{d}:{values[d]:g}" for d in DIRECTIONS if d in values)
 
 
 def _direction(dx, dy):
@@ -204,7 +231,8 @@ class SafetyLayer:
 class TrafficEnv:
     def __init__(self, scenario, seed, grid=2, use_pred=False, use_neighbor=False,
                  use_spill=False, episode_length=3600, until_empty=False,
-                 alpha=1.0, beta=0.05, gui=False, controller_name="env"):
+                 alpha=1.0, beta=0.05, gui=False, controller_name="env",
+                 decision_log=None):
         if grid != 2:
             raise NotImplementedError("the 3x3 network is added on Day 6")
         if use_pred:
@@ -222,6 +250,9 @@ class TrafficEnv:
         self.use_neighbor = bool(use_neighbor)
         self.use_spill = bool(use_spill)
         self.state_size = STATE_SIZE + 4 * self.use_neighbor + 4 * self.use_spill
+        self.decision_log = decision_log
+        self._log_file = None
+        self._log_writer = None
         self._running = False
         self._tmp = None
         self._summary = None
@@ -272,6 +303,12 @@ class TrafficEnv:
         self.internal_lanes = base.get_internal_lanes()
         self.safety = SafetyLayer(self.tls_ids)
 
+        if self.decision_log:
+            os.makedirs(os.path.dirname(os.path.abspath(self.decision_log)), exist_ok=True)
+            self._log_file = open(self.decision_log, "w", newline="", encoding="utf-8")
+            self._log_writer = csv.writer(self._log_file)
+            self._log_writer.writerow(LOG_COLUMNS)
+
         # run metrics (same definitions as evaluation/run_fixedtime.py)
         self.steps = 0
         self.queue_sum = 0
@@ -300,6 +337,9 @@ class TrafficEnv:
         for tls, action in actions.items():
             if action not in (0, 1):
                 raise ValueError(f"{tls}: action must be 0 or 1, got {action!r}")
+        if self._log_writer:
+            self._log_decisions(actions)
+        for tls, action in actions.items():
             if action == 1:
                 self.safety.switch(tls)
 
@@ -332,6 +372,7 @@ class TrafficEnv:
         return dict(self._summary)
 
     def close(self):
+        self._close_log()
         if self._running:
             traci.close()
             self._running = False
@@ -421,8 +462,38 @@ class TrafficEnv:
             out[i] = min(sum(traci.lane.getLastStepOccupancy(l) for l in lanes) / len(lanes), 1.0)
         return out
 
+    def _log_decisions(self, actions):
+        """Write one decision-log row per ready intersection (values before the action)."""
+        now = int(traci.simulation.getTime())
+        for tls, action in actions.items():
+            before = self.safety.state[tls]["phase"]
+            halting = [traci.lane.getLastStepHaltingNumber(l) for l in self.lanes[tls]]
+            queues = {d: sum(h for h, ld in zip(halting, self.lane_dir[tls]) if ld == d)
+                      for d in DIRECTIONS}
+            neighbour = ""
+            if self.use_neighbor:
+                neighbour = _compact({
+                    d: sum(traci.lane.getLastStepHaltingNumber(l) for l in self.lanes[nb])
+                    for d, nb in self.neighbour[tls].items() if nb is not None})
+            downstream = ""
+            if self.use_spill:
+                downstream = _compact({
+                    d: round(sum(traci.lane.getLastStepOccupancy(l) for l in lanes) / len(lanes), 3)
+                    for d, lanes in self.out_lanes[tls].items()})
+            self._log_writer.writerow([
+                now, tls, before, action, before + 1 if action == 1 else before,
+                _compact(queues), "", neighbour, downstream])
+        self._log_file.flush()
+
+    def _close_log(self):
+        if self._log_file:
+            self._log_file.close()
+            self._log_file = None
+            self._log_writer = None
+
     def _finish(self):
         """Close SUMO (this completes the tripinfo file) and build the run_summary row."""
+        self._close_log()
         traci.close()
         self._running = False
         n_trips, avg_travel, avg_wait = base.parse_tripinfo(self._tripinfo)
