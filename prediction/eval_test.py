@@ -57,7 +57,7 @@ def main():
     print("\n=== Test Overall (Seeds 101-105) ===")
     for name, pred in [
         ("Persistence", pred_p),
-        ("Historical Avg", pred_ha),
+        ("Moving Average", pred_ha),
         ("GRU v1 (ours)", pred_gru),
     ]:
         m = compute_metrics(y_test, pred)

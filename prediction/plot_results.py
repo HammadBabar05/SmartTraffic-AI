@@ -62,7 +62,7 @@ def main():
     # Plot 1: Test MAE by Scenario
     fig, ax = plt.subplots(figsize=(10, 5))
     ax.bar(x - w, p_mae, w, label="Persistence", color="#94a3b8")
-    ax.bar(x, ha_mae, w, label="Historical Avg", color="#38bdf8")
+    ax.bar(x, ha_mae, w, label="Moving Average", color="#38bdf8")
     ax.bar(x + w, gru_mae, w, label="GRU v1 (ours)", color="#10b981")
     ax.set_xticks(x)
     ax.set_xticklabels(scenarios, rotation=20, ha="right")
@@ -78,7 +78,7 @@ def main():
     # Plot 2: Test RMSE by Scenario
     fig, ax = plt.subplots(figsize=(10, 5))
     ax.bar(x - w, p_rmse, w, label="Persistence", color="#94a3b8")
-    ax.bar(x, ha_rmse, w, label="Historical Avg", color="#38bdf8")
+    ax.bar(x, ha_rmse, w, label="Moving Average", color="#38bdf8")
     ax.bar(x + w, gru_rmse, w, label="GRU v1 (ours)", color="#10b981")
     ax.set_xticks(x)
     ax.set_xticklabels(scenarios, rotation=20, ha="right")

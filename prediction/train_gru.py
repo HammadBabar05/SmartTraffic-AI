@@ -137,7 +137,7 @@ def main():
     print("\n=== Val Overall (Seeds 21-25) ===")
     for name, pred in [
         ("Persistence", val_pred_p),
-        ("Historical Avg", val_pred_ha),
+        ("Moving Average", val_pred_ha),
         ("GRU v1 (ours)", val_pred_gru),
     ]:
         m = compute_metrics(y_val, pred)
