@@ -20,20 +20,27 @@ Tests
   9. neighbour queues and downstream occupancy equal the values measured in SUMO
  10. the extra features do not change the simulation (same result as flags off)
  11. on a congested scenario the new features carry signal (not always 0)
+ 12. decision log: right columns, values equal what SUMO shows at the decision, explain.py can read it
+ 13. decision log of variant A leaves the neighbour and downstream columns empty
+ 14. writing the log does not change the run; one row per decision
 """
 
 import argparse
 import csv
 import os
+import shutil
 import sys
+import tempfile
 
 import numpy as np
+import pandas as pd
 import traci
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from control.env import DIRECTIONS, NEIGHBOUR_NORM, STATE_SIZE, TrafficEnv  # noqa: E402
+from analysis.explain import explain_log, parse_dirs  # noqa: E402
+from control.env import DIRECTIONS, LOG_COLUMNS, NEIGHBOUR_NORM, STATE_SIZE, TrafficEnv  # noqa: E402
 from control import env as env_module  # noqa: E402
 from control.max_pressure import MaxPressureController  # noqa: E402
 
@@ -266,6 +273,73 @@ def main():
               in_range and max_nb > 0.1 and max_occ > 0.1,
               f"largest neighbour value {max_nb:.2f}, largest occupancy {max_occ:.2f}")
         env.close()
+
+    # 12 - 14. decision log
+    tmpdir = tempfile.mkdtemp(prefix="envlog_")
+    log_path = os.path.join(tmpdir, "decision_log.csv")
+    env = TrafficEnv(sc, sd, use_neighbor=True, use_spill=True, episode_length=600,
+                     decision_log=log_path)
+    env.reset()
+    done, policy, expected_rows = env.done, make_maxpressure_policy(), []
+    while not done:
+        ready = list(env.ready)
+        actions = policy(env, ready)
+        for tls in ready:                       # measured independently, before the action
+            halting = [traci.lane.getLastStepHaltingNumber(l) for l in env.lanes[tls]]
+            q = {d: sum(h for h, ld in zip(halting, env.lane_dir[tls]) if ld == d) for d in DIRECTIONS}
+            expected_rows.append((tls, q, actions[tls], env.safety.state[tls]["phase"]))
+        obs, rewards, done, info = env.step(actions)
+    env.close()
+    df = pd.read_csv(log_path)
+    ok = list(df.columns) == LOG_COLUMNS and len(df) == len(expected_rows) > 0
+    if ok:
+        for (tls, q, action, phase), row in zip(expected_rows, df.itertuples()):
+            ok = ok and (row.intersection_id == tls and row.action == action and row.phase_before == phase
+                         and row.phase_after == phase + action and phase in (0, 2)
+                         and parse_dirs(row.queues) == q)
+    nb_keys_ok = all(sorted(parse_dirs(r.neighbour_queues)) ==
+                     sorted(d for d, n in expected[r.intersection_id].items() if n is not None)
+                     for r in df.itertuples())
+    occ_ok = all(sorted(parse_dirs(r.downstream_occupancy)) == sorted(DIRECTIONS)
+                 and all(0 <= v <= 1 for v in parse_dirs(r.downstream_occupancy).values())
+                 for r in df.itertuples())
+    check("12a. log has the 9 columns, one row per decision, queues/phases equal SUMO at decision time",
+          ok, f"{len(df)} decisions in 600 s")
+    check("12b. neighbour_queues leaves out grid edges, downstream_occupancy has all 4 roads, predicted_demand empty",
+          nb_keys_ok and occ_ok and df["predicted_demand"].isna().all())
+    explained = explain_log(df)
+    switched = explained[(explained["action"] == 1) & (explained["time"] >= 300)]
+    sample = (switched.iloc[0] if len(switched) else explained.iloc[-1])
+    check("12c. analysis/explain.py turns every row into a sentence",
+          not explained["explanation"].str.startswith("No logged values").any(),
+          f"t={sample['time']} {sample['intersection_id']}: {sample['explanation']}")
+
+    log_a = os.path.join(tmpdir, "variant_a.csv")
+    env = TrafficEnv(sc, sd, episode_length=200, decision_log=log_a)
+    run_episode(env, never_switch)
+    env.close()
+    a = pd.read_csv(log_a)
+    check("13. variant A log: neighbour and downstream columns are empty, queues are filled",
+          len(a) > 0 and a["neighbour_queues"].isna().all() and a["downstream_occupancy"].isna().all()
+          and a["queues"].notna().all())
+
+    log_full = os.path.join(tmpdir, "full_log.csv")
+    counter = {"n": 0}
+    base_policy = make_maxpressure_policy()
+
+    def counting(env_, ready):
+        counter["n"] += len(ready)
+        return base_policy(env_, ready)
+
+    env = TrafficEnv(sc, sd, until_empty=True, controller_name="max_pressure",
+                     use_neighbor=True, use_spill=True, decision_log=log_full)
+    row_logged = run_episode(env, counting)
+    env.close()
+    full = pd.read_csv(log_full)
+    check("14. full run with decision log == run without it; one row per decision",
+          row_logged == row_off and len(full) == counter["n"],
+          f"{len(full)} rows, wait {row_logged['avg_waiting_time_s']} s")
+    shutil.rmtree(tmpdir, ignore_errors=True)
 
     print(f"\n{sum(results)}/{len(results)} checks passed")
     sys.exit(0 if all(results) else 1)
