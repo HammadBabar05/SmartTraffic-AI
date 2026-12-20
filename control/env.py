@@ -9,9 +9,12 @@ Interface (ROADMAP section 9)
     obs, rewards, done, info = env.step(actions)   # actions: dict {tls_id: 0 or 1}
     row = env.summary()                     # run_summary.csv row, after done
 
-v1 implements variant A (current traffic). The three flags already exist so the
-interface does not change on Day 5, 8 and 10; passing True raises
-NotImplementedError until those features are added.
+Variants (the flags only append features, they never change the ones before):
+  flags off                    variant A, state length 19
+  use_neighbor=True            + 4 neighbour queues            (variant C part)
+  use_spill=True               + 4 downstream occupancies      (variant D part)
+  use_pred=True                predicted demand, added on Day 8 (raises NotImplementedError now)
+The state length depends only on the flags, never on the grid size.
 
 Decision timing (same as MaxPressure, so the comparison is fair)
 ----------------------------------------------------------------
@@ -38,7 +41,19 @@ State per intersection (variant A), length 19
   index 18     elapsed green time / 60 s
 The 8 lanes are the controlled lanes of the intersection, in the order
 returned by SUMO (same order as the `approach` column of the traffic CSV).
-Variants B, C and D will append features after index 18.
+Extra blocks, appended in this fixed order when their flag is on
+(directions are always in the order N, E, S, W, found from the network geometry):
+  [use_pred, Day 8]   8 predicted vehicle counts, one per incoming lane
+  [use_neighbor]      4 values: total queue (halting vehicles on all 8 incoming
+                      lanes) of the neighbouring intersection in direction N, E, S, W,
+                      divided by 100 and capped at 1. No neighbour (grid edge) -> 0.
+  [use_spill]         4 values: occupancy (0-1, fraction of the road length covered
+                      by vehicles) of the outgoing road in direction N, E, S, W,
+                      mean of its 2 lanes. Roads that leave the network are real
+                      roads and are measured too, they are simply almost always empty.
+With use_neighbor and use_spill on, the length is 19 + 4 + 4 = 27.
+The spillback penalty in the reward (variant D) is added on Day 10 under use_spill;
+until then use_spill only adds the observation.
 
 Reward (per intersection, per decision interval)
 ------------------------------------------------
@@ -64,6 +79,7 @@ import sys
 import tempfile
 
 import numpy as np
+import sumolib
 import traci
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -76,6 +92,46 @@ import run_fixedtime as base  # noqa: E402  (paths, helpers and run_summary fiel
 LANES_PER_TLS = 8
 STATE_SIZE = 2 * LANES_PER_TLS + 2 + 1    # counts + queues + phase one-hot + elapsed
 LANE_NORM = 25.0                          # ~ vehicles that fit on a 200 m lane
+NEIGHBOUR_NORM = 100.0                    # a neighbour's total queue is divided by this
+DIRECTIONS = ("N", "E", "S", "W")
+_NET_CACHE = {}
+
+
+def _direction(dx, dy):
+    """Direction of a point at offset (dx, dy) from an intersection (y points north)."""
+    if abs(dy) >= abs(dx):
+        return "N" if dy > 0 else "S"
+    return "E" if dx > 0 else "W"
+
+
+def read_geometry(tls_ids):
+    """
+    From the network file: for every intersection
+      in_dir[tls][lane]        direction the lane comes from
+      neighbour[tls][d]        neighbouring intersection in direction d, or None at the grid edge
+      out_lanes[tls][d]        lanes of the road that leaves the intersection towards d
+    """
+    net = _NET_CACHE.get(base.NET)
+    if net is None:
+        net = _NET_CACHE[base.NET] = sumolib.net.readNet(base.NET)
+    in_dir, neighbour, out_lanes = {}, {}, {}
+    for tls in tls_ids:
+        node = net.getNode(tls)
+        x, y = node.getCoord()
+        in_dir[tls], neighbour[tls], out_lanes[tls] = {}, {d: None for d in DIRECTIONS}, {}
+        for edge in node.getIncoming():
+            fx, fy = edge.getFromNode().getCoord()
+            d = _direction(fx - x, fy - y)
+            for lane in edge.getLanes():
+                in_dir[tls][lane.getID()] = d
+            if edge.getFromNode().getID() in tls_ids:
+                neighbour[tls][d] = edge.getFromNode().getID()
+        for edge in node.getOutgoing():
+            tx, ty = edge.getToNode().getCoord()
+            out_lanes[tls][_direction(tx - x, ty - y)] = [l.getID() for l in edge.getLanes()]
+        if sorted(set(in_dir[tls].values())) != sorted(DIRECTIONS) or sorted(out_lanes[tls]) != sorted(DIRECTIONS):
+            raise RuntimeError(f"{tls}: expected incoming and outgoing roads in all 4 directions")
+    return in_dir, neighbour, out_lanes
 
 
 class SafetyLayer:
@@ -151,9 +207,8 @@ class TrafficEnv:
                  alpha=1.0, beta=0.05, gui=False, controller_name="env"):
         if grid != 2:
             raise NotImplementedError("the 3x3 network is added on Day 6")
-        if use_pred or use_neighbor or use_spill:
-            raise NotImplementedError(
-                "use_pred, use_neighbor and use_spill are added on Day 5, 8 and 10")
+        if use_pred:
+            raise NotImplementedError("use_pred is added on Day 8")
         self.scenario = scenario
         self.seed = seed
         self.grid = grid
@@ -164,7 +219,9 @@ class TrafficEnv:
         self.gui = gui
         self.controller_name = controller_name
         self.tls_ids = list(base.INNER_TLS)
-        self.state_size = STATE_SIZE
+        self.use_neighbor = bool(use_neighbor)
+        self.use_spill = bool(use_spill)
+        self.state_size = STATE_SIZE + 4 * self.use_neighbor + 4 * self.use_spill
         self._running = False
         self._tmp = None
         self._summary = None
@@ -209,6 +266,8 @@ class TrafficEnv:
         for tls, lanes in self.lanes.items():
             if len(lanes) != LANES_PER_TLS:
                 raise RuntimeError(f"{tls}: expected {LANES_PER_TLS} lanes, found {len(lanes)}")
+        in_dir, self.neighbour, self.out_lanes = read_geometry(self.tls_ids)
+        self.lane_dir = {tls: [in_dir[tls][l] for l in self.lanes[tls]] for tls in self.tls_ids}
         self.all_lanes = base.get_incoming_lanes()
         self.internal_lanes = base.get_internal_lanes()
         self.safety = SafetyLayer(self.tls_ids)
@@ -332,12 +391,35 @@ class TrafficEnv:
         if st["phase"] is not None:
             one_hot[self.safety.green_phases[tls].index(st["phase"])] = 1.0
             elapsed = (traci.simulation.getTime() - st["start"]) / self.safety.max_green
-        return np.concatenate([
+        parts = [
             np.minimum(counts / LANE_NORM, 1.0),
             np.minimum(queues / LANE_NORM, 1.0),
             one_hot,
             np.array([elapsed], dtype=np.float32),
-        ]).astype(np.float32)
+        ]
+        if self.use_neighbor:
+            parts.append(self._neighbour_block(tls))
+        if self.use_spill:
+            parts.append(self._downstream_block(tls))
+        return np.concatenate(parts).astype(np.float32)
+
+    def _neighbour_block(self, tls):
+        """Total queue of the neighbouring intersection in direction N, E, S, W (0 if none)."""
+        out = np.zeros(4, dtype=np.float32)
+        for i, d in enumerate(DIRECTIONS):
+            nb = self.neighbour[tls][d]
+            if nb is not None:
+                queue = sum(traci.lane.getLastStepHaltingNumber(l) for l in self.lanes[nb])
+                out[i] = min(queue / NEIGHBOUR_NORM, 1.0)
+        return out
+
+    def _downstream_block(self, tls):
+        """Occupancy (0-1) of the outgoing road in direction N, E, S, W."""
+        out = np.zeros(4, dtype=np.float32)
+        for i, d in enumerate(DIRECTIONS):
+            lanes = self.out_lanes[tls][d]
+            out[i] = min(sum(traci.lane.getLastStepOccupancy(l) for l in lanes) / len(lanes), 1.0)
+        return out
 
     def _finish(self):
         """Close SUMO (this completes the tripinfo file) and build the run_summary row."""
