@@ -14,7 +14,12 @@ Tests
        b. "never switch" -> every green is cut by the safety layer at 60 s
   4. random policy: no teleports, every green lasts 10-60 s, run is reproducible
   5. training mode ends at 3600 s and returns all intersections
-  6. variant flags are refused until they are implemented
+  6. use_pred is refused until Day 8
+  7. state length depends only on the flags (19 / 23 / 27)
+  8. geometry: neighbours and lane directions are correct, grid edges are zero-padded
+  9. neighbour queues and downstream occupancy equal the values measured in SUMO
+ 10. the extra features do not change the simulation (same result as flags off)
+ 11. on a congested scenario the new features carry signal (not always 0)
 """
 
 import argparse
@@ -28,7 +33,8 @@ import traci
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from control.env import STATE_SIZE, TrafficEnv  # noqa: E402
+from control.env import DIRECTIONS, NEIGHBOUR_NORM, STATE_SIZE, TrafficEnv  # noqa: E402
+from control import env as env_module  # noqa: E402
 from control.max_pressure import MaxPressureController  # noqa: E402
 
 COMPARE = ["vehicles_total", "throughput_3600s", "avg_travel_time_s", "avg_waiting_time_s",
@@ -179,14 +185,87 @@ def main():
           f"{n_decisions} decisions in total")
     env.close()
 
-    # 6. flags
-    refused = 0
-    for flag in ("use_pred", "use_neighbor", "use_spill"):
-        try:
-            TrafficEnv(sc, sd, **{flag: True})
-        except NotImplementedError:
-            refused += 1
-    check("6. use_pred / use_neighbor / use_spill are refused for now", refused == 3)
+    # 6. use_pred is not available yet
+    try:
+        TrafficEnv(sc, sd, use_pred=True)
+        refused = False
+    except NotImplementedError:
+        refused = True
+    check("6. use_pred is refused for now (Day 8)", refused)
+
+    # 7. state length depends only on the flags
+    sizes = [TrafficEnv(sc, sd, **kw).state_size for kw in
+             ({}, {"use_neighbor": True}, {"use_spill": True},
+              {"use_neighbor": True, "use_spill": True})]
+    check("7. state length is 19 / 23 / 23 / 27 for the flag combinations",
+          sizes == [19, 23, 23, 27], f"got {sizes}")
+
+    # 8 + 9. geometry and feature values, measured at a busy moment
+    env = TrafficEnv(sc, sd, use_neighbor=True, use_spill=True, until_empty=True)
+    obs = env.reset()
+    done = env.done
+    while not done and traci.simulation.getTime() < 400:
+        obs, rewards, done, info = env.step(never_switch(env, list(env.ready)))
+    expected = {"A0": {"N": "A1", "E": "B0", "S": None, "W": None},
+                "A1": {"N": None, "E": "B1", "S": "A0", "W": None},
+                "B0": {"N": "B1", "E": None, "S": None, "W": "A0"},
+                "B1": {"N": None, "E": None, "S": "B0", "W": "A1"}}
+    two_each = all(sorted(env.lane_dir[t].count(d) for d in DIRECTIONS) == [2, 2, 2, 2] for t in env.tls_ids)
+    check("8. neighbours of A0, A1, B0, B1 are right, grid edges are None, 2 lanes per direction",
+          env.neighbour == expected and two_each)
+
+    ok, shown = True, ""
+    for tls, o in obs.items():
+        assert o.shape == (27,)
+        nb_block, occ_block = o[19:23], o[23:27]
+        for i, d in enumerate(DIRECTIONS):
+            nb = expected[tls][d]
+            if nb is None:
+                ok = ok and nb_block[i] == 0.0                       # zero-padding
+            else:
+                q = sum(traci.lane.getLastStepHaltingNumber(l) for l in env.lanes[nb])
+                ok = ok and abs(nb_block[i] - min(q / NEIGHBOUR_NORM, 1.0)) < 1e-6
+        # outgoing roads of A0: north = A0A1, east = A0B0, south = A0bottom0, west = A0left0
+        if tls == "A0":
+            for i, edge in enumerate(["A0A1", "A0B0", "A0bottom0", "A0left0"]):
+                occ = np.mean([traci.lane.getLastStepOccupancy(f"{edge}_{k}") for k in (0, 1)])
+                ok = ok and abs(occ_block[i] - min(occ, 1.0)) < 1e-6
+            shown = (f"t={int(traci.simulation.getTime())} s, A0 neighbour block "
+                     f"{[round(float(v), 3) for v in nb_block]}, occupancy block "
+                     f"{[round(float(v), 3) for v in occ_block]}")
+    check("9. neighbour queues and downstream occupancy match SUMO; missing neighbours are 0", ok, shown)
+    env.close()
+
+    # 10. features must not change the simulation
+    env = TrafficEnv(sc, sd, until_empty=True, controller_name="max_pressure",
+                     use_neighbor=True, use_spill=True)
+    row_on = run_episode(env, make_maxpressure_policy())
+    env.close()
+    env = TrafficEnv(sc, sd, until_empty=True, controller_name="max_pressure")
+    row_off = run_episode(env, make_maxpressure_policy())
+    env.close()
+    check("10. flags on gives exactly the same run as flags off (features are read-only)",
+          row_on == row_off, f"wait {row_on['avg_waiting_time_s']} vs {row_off['avg_waiting_time_s']}")
+
+    # 11. congested scenario: the features must carry signal
+    peak_routes = env_module.base.find_routes("peak", sd)
+    if not os.path.exists(peak_routes):
+        print(f"[SKIP] 11. needs {peak_routes} (python simulation/make_scenarios.py --scenario peak --seed {sd})")
+    else:
+        env = TrafficEnv("peak", sd, use_neighbor=True, use_spill=True, episode_length=1500)
+        obs = env.reset()
+        done, policy = env.done, make_maxpressure_policy()
+        max_nb = max_occ = 0.0
+        in_range = True
+        while not done:
+            obs, rewards, done, info = env.step(policy(env, list(env.ready)))
+            for o in obs.values():
+                max_nb, max_occ = max(max_nb, o[19:23].max()), max(max_occ, o[23:27].max())
+                in_range = in_range and bool(np.isfinite(o).all() and o.min() >= 0 and o.max() <= 1)
+        check("11. on 'peak' neighbour queues and occupancy become non-zero and stay in [0,1]",
+              in_range and max_nb > 0.1 and max_occ > 0.1,
+              f"largest neighbour value {max_nb:.2f}, largest occupancy {max_occ:.2f}")
+        env.close()
 
     print(f"\n{sum(results)}/{len(results)} checks passed")
     sys.exit(0 if all(results) else 1)
