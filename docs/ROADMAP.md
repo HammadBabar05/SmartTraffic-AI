@@ -1,7 +1,7 @@
 # SmartTraffic-AI: Project Roadmap
 
 **Project:** Intelligent Traffic Congestion Prediction and Signal Optimization
-**Version:** 1.0 (13 December 2026)
+**Version:** 1.1 (20 December 2026)
 **Working period:** 13 December – 25 December 2026 (code freeze: 25 December)
 **Reserve period:** 26 – 30 December 2026 (re-runs, bug fixes, demo rehearsal; no new features)
 **Team:** Hammad (Person 1), Hanzala (Person 2), Nooreza (Person 3)
@@ -180,7 +180,7 @@ Metric definitions (identical for every controller):
 | Average waiting time | mean per-vehicle waiting time over all vehicles (SUMO tripinfo) |
 | Average queue | halting vehicles summed over all incoming lanes of the controlled intersections, averaged over every simulation step (a network total, not a per-lane average) |
 | Throughput | vehicles that reached their destination within the first 3600 s |
-| Spillback samples | number of 10-s samples in which an internal lane has occupancy ≥ 0.8 (threshold confirmed on baseline data before the first DQN run) |
+| Spillback samples | number of 10-s samples in which an internal lane has occupancy ≥ 0.3 (lowered from 0.8, which was never reached on baseline data; maximum observed 0.42) |
 | Teleports | vehicles SUMO had to remove from a jam (must be 0 in valid runs) |
 
 A run lasts until the network is empty (cap 7200 s). Demand is inserted during the first 3600 s.
@@ -206,7 +206,7 @@ A run lasts until the network is empty (cap 7200 s). Demand is inserted during t
 | `high` | constant 2400 |
 | `peak` | constant 4800 (saturation test) |
 | `morning_peak` | 600 (0–10 min), 1500 (10–20), 2400 (20–40), 1500 (40–50), 600 (50–60) |
-| `sudden_surge` | 1200, with 3600 between minute 25 and minute 35 |
+| `sudden_surge` | 1200, with 4800 between minute 25 and minute 35 |
 | `imbalance` | 1500, with 75 % of trips entering from the west boundary |
 
 The time-varying scenarios are required: with constant demand there is no trend for a predictor to learn.
@@ -491,3 +491,4 @@ The detailed comparison (problem, method, contribution and usefulness for this p
 | Version | Date | Change |
 |---|---|---|
 | 1.0 | 13 December 2026 | First agreed version |
+| 1.1 | 20 December 2026 | sudden_surge peak demand 3600 → 4800 veh/h (1800 vehicles per run); spillback threshold 0.8 → 0.3 |
