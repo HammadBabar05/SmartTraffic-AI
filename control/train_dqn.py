@@ -12,6 +12,8 @@ def main():
     parser.add_argument("--episodes", type=int, default=50)
     parser.add_argument("--seed-start", type=int, default=1)
     parser.add_argument("--num-seeds", type=int, default=10)
+    parser.add_argument("--eval-every", type=int, default=10)
+    parser.add_argument("--val-seeds", nargs="+", type=int, default=[21, 22, 23, 24, 25])
     parser.add_argument("--grid", type=int, default=2)
     parser.add_argument("--use-pred", action="store_true")
     parser.add_argument("--use-neighbor", action="store_true")
@@ -41,6 +43,7 @@ def main():
         grid=args.grid,
         use_pred=args.use_pred,
         use_neighbor=args.use_neighbor,
+        use_spill=args.use_spill,
     )
     obs = env.reset(scenario=init_sc, seed=args.seed_start)
     sample_obs = next(iter(obs.values()))
@@ -94,7 +97,7 @@ def main():
                         prev_s, prev_a = pending.pop(tls_id)
                         if tls_id in next_obs:
                             ns_flat = np.asarray(next_obs[tls_id], dtype=np.float32).reshape(-1)
-                            agent.store_transition(prev_s, prev_a, r, ns_flat, False)
+                            agent.store_transition(prev_s, prev_a, r, ns_flat, done)
                         elif done:
                             agent.store_transition(prev_s, prev_a, r, prev_s, True)
 
@@ -131,5 +134,6 @@ def main():
 
 if __name__ == "__main__":
     main()
+
 
 
