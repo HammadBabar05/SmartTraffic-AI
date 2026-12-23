@@ -1,4 +1,4 @@
-# Day 3 Experimental Dataset
+﻿# Day 3 Experimental Dataset
 
 ## Experiment configuration
 
@@ -173,10 +173,10 @@ test outputs end in _val and _test.
 
 ## DQN-A Checkpoints & Training (`dqn_a`)
 
-- **Checkpoint (Best):** `control/checkpoints/dqn_a_best.pth` (Selected at Ep 070 via validation reward on unseen seeds 21–25)
+- **Checkpoint (Best):** `control/checkpoints/dqn_a_best.pth` (Selected at Ep 070 via validation reward on unseen seeds 21â€“25)
 - **Checkpoint (Final):** `control/checkpoints/dqn_a_final.pth`
 - **Logs:** `control/checkpoints/dqn_a_train_log.csv`, `control/checkpoints/dqn_a_val_log.csv`
-- **Team Drive Link:** <PASTE_DRIVE_LINK_HERE>
+- **Team Drive Link:** https://drive.google.com/drive/folders/1MRXz4Owo_UVOhhvehn0ACM_I_bydru9a
 
 ### Hyperparameters & Training Setup
 - **State / Action Dim:** `19` / `2`
@@ -184,11 +184,11 @@ test outputs end in _val and _test.
 - **Target Network Update:** `500` steps
 - **Episodes:** `70` (validated every `10` episodes)
 - **Training Scenarios:** `normal`, `morning_peak`, `high`, `low`, `peak`, `sudden_surge`, `imbalance`
-- **Training Seeds:** `1–20`
-- **Validation Seeds:** `21–25` (`peak`, `sudden_surge`)
+- **Training Seeds:** `1â€“20`
+- **Validation Seeds:** `21â€“25` (`peak`, `sudden_surge`)
 - **Best Validation Mean Reward:** `-5261.98` (Ep 070)
 
-### Day 8 Gate Evaluation (`evaluation/run_experiments.py`, seeds 21–25)
+### Day 8 Gate Evaluation (`evaluation/run_experiments.py`, seeds 21â€“25)
 | Scenario | `dqn_a` (s) | `fixed_time` (s) | `max_pressure` (s) | Gate Result |
 |---|---:|---:|---:|---|
 | `peak` | 20.75 | 40.40 | 20.84 | PASS |
@@ -197,7 +197,7 @@ test outputs end in _val and _test.
 
 ## GRU Prediction Evaluation (`prediction/gru_v1.pth`)
 
-### Overall Results (Test Seeds 101–105, 24,770 windows)
+### Overall Results (Test Seeds 101â€“105, 24,770 windows)
 | Model | MAE | RMSE |
 |---|---:|---:|
 | Persistence | 0.7817 | 1.1763 |
@@ -206,7 +206,7 @@ test outputs end in _val and _test.
 
 *GRU v1 reduces overall MAE by **45.2%** vs. Persistence and **25.5%** vs. Moving Average.*
 
-### Test Breakdown by Scenario (Seeds 101–105)
+### Test Breakdown by Scenario (Seeds 101â€“105)
 *(Format: `MAE / RMSE`)*
 
 | Scenario | Persistence | Moving Average (HA) | **GRU v1** |
@@ -219,9 +219,9 @@ test outputs end in _val and _test.
 | `high` | 0.9260 / 1.2236 | 0.6272 / 0.8249 | **0.4548 / 0.5923** |
 | `peak` | 1.5373 / 2.0177 | 1.2104 / 1.6233 | **0.9168 / 1.2354** |
 
-### Baseline Validation Split (`prediction/eval_baselines.py`, Seeds 21–25)
+### Baseline Validation Split (`prediction/eval_baselines.py`, Seeds 21â€“25)
 | Split | Persistence (MAE / RMSE) | Moving Average / HA (MAE / RMSE) |
 |---|---:|---:|
-| Val Overall (21–25) | 2.1097 / 2.6935 | 1.1160 / 1.4215 |
+| Val Overall (21â€“25) | 2.1097 / 2.6935 | 1.1160 / 1.4215 |
 | Val `morning_peak` | 2.0028 / 2.5490 | 1.0361 / 1.3192 |
 | Val `sudden_surge` | 2.2166 / 2.8306 | 1.1959 / 1.5170 |
