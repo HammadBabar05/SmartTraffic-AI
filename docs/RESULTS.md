@@ -1,0 +1,141 @@
+# Results (skeleton)
+
+Project: Intelligent Traffic Congestion Prediction and Signal Optimization.
+Only measured results are reported here. Sections marked "Not yet measured"
+are filled in when the corresponding experiments are finished. Nothing in this
+file is assumed in advance. Method and metric definitions are in
+docs/METHODOLOGY.md, data details in docs/DATA.md.
+
+Source of all tables below: results/run_summary.csv (2x2 grid). In the change
+column, a positive value means MaxPressure is better than Fixed-Time (lower
+waiting time, travel time and queue; higher throughput).
+
+## 1. Baselines on validation seeds 21-25
+
+Fixed-Time and MaxPressure, 7 scenarios x 5 seeds x 2 controllers = 70 runs,
+no run with teleports.
+
+**Average waiting time (s)**, mean ± std over seeds
+
+| Scenario | Fixed-Time | MaxPressure | Change (%) |
+|---|---:|---:|---:|
+| low | 22.75 ± 1.19 | 5.37 ± 0.39 | 76.4 |
+| normal | 22.44 ± 0.54 | 6.84 ± 0.21 | 69.5 |
+| high | 23.45 ± 0.43 | 8.89 ± 0.16 | 62.1 |
+| peak | 40.40 ± 3.69 | 20.84 ± 0.79 | 48.4 |
+| morning_peak | 22.76 ± 0.57 | 7.76 ± 0.22 | 65.9 |
+| sudden_surge | 26.51 ± 1.20 | 11.62 ± 0.96 | 56.2 |
+| imbalance | 23.04 ± 0.28 | 8.06 ± 0.21 | 65.0 |
+
+**Average travel time (s)**, mean ± std over seeds
+
+| Scenario | Fixed-Time | MaxPressure | Change (%) |
+|---|---:|---:|---:|
+| low | 77.17 ± 2.17 | 56.53 ± 1.18 | 26.7 |
+| normal | 77.37 ± 0.97 | 58.68 ± 0.45 | 24.2 |
+| high | 80.51 ± 0.61 | 62.92 ± 0.28 | 21.9 |
+| peak | 110.48 ± 5.94 | 85.07 ± 1.64 | 23.0 |
+| morning_peak | 78.88 ± 0.71 | 60.75 ± 0.63 | 23.0 |
+| sudden_surge | 85.66 ± 1.88 | 67.72 ± 1.67 | 20.9 |
+| imbalance | 81.68 ± 0.45 | 62.91 ± 0.55 | 23.0 |
+
+**Average queue (vehicles)**, mean ± std over seeds
+
+| Scenario | Fixed-Time | MaxPressure | Change (%) |
+|---|---:|---:|---:|
+| low | 4.37 ± 0.21 | 1.04 ± 0.07 | 76.1 |
+| normal | 7.14 ± 0.15 | 2.20 ± 0.07 | 69.2 |
+| high | 14.68 ± 0.26 | 5.52 ± 0.09 | 62.4 |
+| peak | 48.72 ± 3.45 | 25.37 ± 0.91 | 47.9 |
+| morning_peak | 9.00 ± 0.20 | 3.06 ± 0.09 | 66.0 |
+| sudden_surge | 12.51 ± 0.55 | 5.42 ± 0.45 | 56.7 |
+| imbalance | 9.18 ± 0.12 | 3.25 ± 0.09 | 64.6 |
+
+**Throughput (vehicles in 3600 s)**, mean ± std over seeds
+
+| Scenario | Fixed-Time | MaxPressure | Change (%) |
+|---|---:|---:|---:|
+| low | 705.20 ± 1.30 | 709.00 ± 0.71 | 0.5 |
+| normal | 1174.80 ± 2.86 | 1181.40 ± 2.19 | 0.6 |
+| high | 2346.00 ± 2.00 | 2356.60 ± 3.13 | 0.5 |
+| peak | 4645.80 ± 22.42 | 4685.80 ± 11.69 | 0.9 |
+| morning_peak | 1487.40 ± 1.14 | 1491.80 ± 1.30 | 0.3 |
+| sudden_surge | 1775.00 ± 2.12 | 1781.20 ± 1.92 | 0.3 |
+| imbalance | 1467.60 ± 2.30 | 1474.60 ± 2.07 | 0.5 |
+
+## 2. Baselines on test seeds 101-105 (final reporting only)
+
+Same setup, 70 runs, no run with teleports. Test seeds are never used for
+training or tuning.
+
+**Average waiting time (s)**, mean ± std over seeds
+
+| Scenario | Fixed-Time | MaxPressure | Change (%) |
+|---|---:|---:|---:|
+| low | 22.81 ± 0.85 | 5.17 ± 0.31 | 77.3 |
+| normal | 22.48 ± 0.30 | 6.94 ± 0.43 | 69.1 |
+| high | 23.29 ± 0.41 | 8.74 ± 0.15 | 62.5 |
+| peak | 40.26 ± 2.57 | 21.07 ± 1.46 | 47.7 |
+| morning_peak | 23.23 ± 0.57 | 7.68 ± 0.16 | 66.9 |
+| sudden_surge | 28.49 ± 1.74 | 11.59 ± 1.08 | 59.3 |
+| imbalance | 23.24 ± 0.64 | 8.21 ± 0.08 | 64.7 |
+
+**Average travel time (s)**, mean ± std over seeds
+
+| Scenario | Fixed-Time | MaxPressure | Change (%) |
+|---|---:|---:|---:|
+| low | 77.03 ± 1.19 | 56.10 ± 0.54 | 27.2 |
+| normal | 77.52 ± 0.57 | 58.90 ± 0.72 | 24.0 |
+| high | 80.43 ± 0.55 | 62.77 ± 0.37 | 22.0 |
+| peak | 110.59 ± 4.11 | 85.61 ± 2.89 | 22.6 |
+| morning_peak | 79.36 ± 0.75 | 60.69 ± 0.33 | 23.5 |
+| sudden_surge | 88.56 ± 2.43 | 67.90 ± 1.86 | 23.3 |
+| imbalance | 82.08 ± 0.81 | 63.32 ± 0.18 | 22.9 |
+
+**Average queue (vehicles)**, mean ± std over seeds
+
+| Scenario | Fixed-Time | MaxPressure | Change (%) |
+|---|---:|---:|---:|
+| low | 4.39 ± 0.16 | 1.01 ± 0.06 | 77.0 |
+| normal | 7.15 ± 0.13 | 2.22 ± 0.14 | 68.9 |
+| high | 14.60 ± 0.28 | 5.42 ± 0.10 | 62.8 |
+| peak | 47.58 ± 2.16 | 25.69 ± 1.82 | 46.0 |
+| morning_peak | 9.16 ± 0.20 | 3.03 ± 0.06 | 67.0 |
+| sudden_surge | 13.40 ± 0.82 | 5.42 ± 0.52 | 59.6 |
+| imbalance | 9.30 ± 0.26 | 3.31 ± 0.02 | 64.4 |
+
+**Throughput (vehicles in 3600 s)**, mean ± std over seeds
+
+| Scenario | Fixed-Time | MaxPressure | Change (%) |
+|---|---:|---:|---:|
+| low | 705.00 ± 1.73 | 709.80 ± 0.84 | 0.7 |
+| normal | 1175.00 ± 2.12 | 1180.60 ± 1.14 | 0.5 |
+| high | 2346.40 ± 3.21 | 2358.80 ± 1.64 | 0.5 |
+| peak | 4632.60 ± 23.61 | 4686.00 ± 11.64 | 1.2 |
+| morning_peak | 1488.20 ± 1.92 | 1491.20 ± 1.10 | 0.2 |
+| sudden_surge | 1774.80 ± 2.86 | 1780.20 ± 0.84 | 0.3 |
+| imbalance | 1464.00 ± 1.73 | 1472.80 ± 2.05 | 0.6 |
+
+## 3. Prediction: GRU, Persistence, Moving Average
+
+Not yet measured. To be filled with MAE and RMSE per scenario on validation
+seeds 21-25 (model selection) and, after the model is frozen, on test seeds.
+
+## 4. DQN-A and the go/no-go gate (20 December)
+
+Not yet measured. To be filled with the DQN-A learning curve and its average
+waiting time on validation seeds for `peak` and `sudden_surge` compared with
+Fixed-Time. The gate is passed only if both are lower than Fixed-Time.
+
+## 5. Ablation: DQN-A, DQN-B, DQN-C, DQN-D
+
+Not yet measured. To be filled on test seeds with the frozen models, reported
+as measured, including results that show no improvement.
+
+## 6. Limitations
+
+- All results come from a simulated 2x2 SUMO network, not from real traffic.
+- Each comparison uses 5 seeds per scenario, so standard deviations are based
+  on few runs.
+- The 3x3 experiment is conditional (see docs/ROADMAP.md) and is not reported
+  here.
