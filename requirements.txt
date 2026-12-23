@@ -1,8 +1,18 @@
-traci
-sumolib
-pandas
-numpy
-matplotlib
-torch
-streamlit
-plotly
+# SmartTraffic-AI requirements (Python 3.11.9).
+# SUMO 1.29.0 itself is installed separately, or: pip install eclipse-sumo==1.29.0
+
+# Simulation
+traci==1.29.0
+sumolib==1.29.0
+
+# Data and plots
+numpy>=1.26
+pandas>=2.1
+matplotlib>=3.8
+
+# Prediction and control (GRU, DQN)
+torch>=2.2
+
+# Dashboard
+streamlit>=1.35
+plotly>=5.20
