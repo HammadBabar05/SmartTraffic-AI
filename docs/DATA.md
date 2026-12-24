@@ -219,9 +219,28 @@ test outputs end in _val and _test.
 | `high` | 0.9260 / 1.2236 | 0.6272 / 0.8249 | **0.4548 / 0.5923** |
 | `peak` | 1.5373 / 2.0177 | 1.2104 / 1.6233 | **0.9168 / 1.2354** |
 
-### Baseline Validation Split (`prediction/eval_baselines.py`, Seeds 21â€“25)
-| Split | Persistence (MAE / RMSE) | Moving Average / HA (MAE / RMSE) |
-|---|---:|---:|
-| Val Overall (21â€“25) | 2.1097 / 2.6935 | 1.1160 / 1.4215 |
-| Val `morning_peak` | 2.0028 / 2.5490 | 1.0361 / 1.3192 |
-| Val `sudden_surge` | 2.2166 / 2.8306 | 1.1959 / 1.5170 |
+### Baseline Validation Split (Seeds 21–25, Real SUMO Data)
+
+Evaluated on `results/runs/fixed_time` (`Train: 49,938`, `Val: 12,468`, `Test: 12,506` windows).
+
+| Split / Scenario | Persistence MAE | Persistence RMSE | Historical Average (HA) MAE | Historical Average (HA) RMSE |
+| :--- | :---: | :---: | :---: | :---: |
+| **Train Overall (1–20)** | 0.9274 | 1.3847 | 0.6812 | 1.0306 |
+| **Val Overall (21–25)** | **0.9249** | **1.3787** | **0.6749** | **1.0183** |
+| Val — `high` | 1.0922 | 1.4248 | 0.7438 | 0.9646 |
+| Val — `imbalance` | 0.7399 | 1.1535 | 0.5017 | 0.7334 |
+| Val — `low` | 0.4392 | 0.6505 | 0.3426 | 0.4641 |
+| Val — `morning_peak` | 0.7592 | 1.0836 | 0.5506 | 0.7523 |
+| Val — `normal` | 0.6493 | 0.8877 | 0.4759 | 0.6239 |
+| Val — `peak` | 1.8861 | 2.4035 | 1.4114 | 1.8718 |
+| Val — `sudden_surge` | 0.8756 | 1.2851 | 0.6733 | 1.0165 |
+| **Test Overall (101–105)** | **0.9291** | **1.3853** | **0.6784** | **1.0215** |
+| Test — `high` | 1.1030 | 1.4376 | 0.7534 | 0.9742 |
+| Test — `imbalance` | 0.7477 | 1.1599 | 0.5073 | 0.7465 |
+| Test — `low` | 0.4397 | 0.6516 | 0.3482 | 0.4686 |
+| Test — `morning_peak` | 0.7592 | 1.0835 | 0.5470 | 0.7489 |
+| Test — `normal` | 0.6552 | 0.8955 | 0.4831 | 0.6341 |
+| Test — `peak` | 1.8591 | 2.3885 | 1.3696 | 1.8291 |
+| Test — `sudden_surge` | 0.8840 | 1.3011 | 0.6992 | 1.0647 |
+
+
