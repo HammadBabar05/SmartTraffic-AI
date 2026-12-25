@@ -1,4 +1,4 @@
-# Day 3 Experimental Dataset
+﻿# Day 3 Experimental Dataset
 
 ## Experiment configuration
 
@@ -169,3 +169,78 @@ python analysis/compare_results.py --split test
 Each run writes a comparison summary and charts to analysis/outputs/. The
 default (train, seeds 1-20) keeps the Day 3 file names; the validation and
 test outputs end in _val and _test.
+
+
+## DQN-A Checkpoints & Training (`dqn_a`)
+
+- **Checkpoint (Best):** `control/checkpoints/dqn_a_best.pth` (Selected at Ep 070 via validation reward on unseen seeds 21â€“25)
+- **Checkpoint (Final):** `control/checkpoints/dqn_a_final.pth`
+- **Logs:** `control/checkpoints/dqn_a_train_log.csv`, `control/checkpoints/dqn_a_val_log.csv`
+- **Team Drive Link:** https://drive.google.com/drive/folders/1MRXz4Owo_UVOhhvehn0ACM_I_bydru9a
+
+### Hyperparameters & Training Setup
+- **State / Action Dim:** `19` / `2`
+- **Discount Factor (`gamma`):** `0.95`
+- **Target Network Update:** `500` steps
+- **Episodes:** `70` (validated every `10` episodes)
+- **Training Scenarios:** `normal`, `morning_peak`, `high`, `low`, `peak`, `sudden_surge`, `imbalance`
+- **Training Seeds:** `1â€“20`
+- **Validation Seeds:** `21â€“25` (`peak`, `sudden_surge`)
+- **Best Validation Mean Reward:** `-5261.98` (Ep 070)
+
+### Day 8 Gate Evaluation (`evaluation/run_experiments.py`, seeds 21â€“25)
+| Scenario | `dqn_a` (s) | `fixed_time` (s) | `max_pressure` (s) | Gate Result |
+|---|---:|---:|---:|---|
+| `peak` | 20.75 | 40.40 | 20.84 | PASS |
+| `sudden_surge` | 7.89 | 26.51 | 11.62 | PASS |
+
+
+## GRU Prediction Evaluation (`prediction/gru_v1.pth`)
+
+### Overall Results (Test Seeds 101â€“105, 24,770 windows)
+| Model | MAE | RMSE |
+|---|---:|---:|
+| Persistence | 0.7817 | 1.1763 |
+| Moving Average (HA) | 0.5750 | 0.8832 |
+| **GRU v1 (ours)** | **0.4284** | **0.6522** |
+
+*GRU v1 reduces overall MAE by **45.2%** vs. Persistence and **25.5%** vs. Moving Average.*
+
+### Test Breakdown by Scenario (Seeds 101â€“105)
+*(Format: `MAE / RMSE`)*
+
+| Scenario | Persistence | Moving Average (HA) | **GRU v1** |
+|---|---:|---:|---:|
+| `low` | 0.3801 / 0.5760 | 0.2874 / 0.3946 | **0.2280 / 0.3028** |
+| `normal` | 0.5739 / 0.7882 | 0.4065 / 0.5399 | **0.3091 / 0.4056** |
+| `imbalance` | 0.6204 / 0.9745 | 0.4191 / 0.6225 | **0.3078 / 0.4348** |
+| `morning_peak` | 0.6531 / 0.9373 | 0.4607 / 0.6379 | **0.3454 / 0.4671** |
+| `sudden_surge` | 0.7530 / 1.1130 | 0.5907 / 0.9145 | **0.4190 / 0.6305** |
+| `high` | 0.9260 / 1.2236 | 0.6272 / 0.8249 | **0.4548 / 0.5923** |
+| `peak` | 1.5373 / 2.0177 | 1.2104 / 1.6233 | **0.9168 / 1.2354** |
+
+### Baseline Validation Split (Seeds 21–25, Real SUMO Data)
+
+Evaluated on `results/runs/fixed_time` (`Train: 49,938`, `Val: 12,468`, `Test: 12,506` windows).
+
+| Split / Scenario | Persistence MAE | Persistence RMSE | Historical Average (HA) MAE | Historical Average (HA) RMSE |
+| :--- | :---: | :---: | :---: | :---: |
+| **Train Overall (1–20)** | 0.9274 | 1.3847 | 0.6812 | 1.0306 |
+| **Val Overall (21–25)** | **0.9249** | **1.3787** | **0.6749** | **1.0183** |
+| Val — `high` | 1.0922 | 1.4248 | 0.7438 | 0.9646 |
+| Val — `imbalance` | 0.7399 | 1.1535 | 0.5017 | 0.7334 |
+| Val — `low` | 0.4392 | 0.6505 | 0.3426 | 0.4641 |
+| Val — `morning_peak` | 0.7592 | 1.0836 | 0.5506 | 0.7523 |
+| Val — `normal` | 0.6493 | 0.8877 | 0.4759 | 0.6239 |
+| Val — `peak` | 1.8861 | 2.4035 | 1.4114 | 1.8718 |
+| Val — `sudden_surge` | 0.8756 | 1.2851 | 0.6733 | 1.0165 |
+| **Test Overall (101–105)** | **0.9291** | **1.3853** | **0.6784** | **1.0215** |
+| Test — `high` | 1.1030 | 1.4376 | 0.7534 | 0.9742 |
+| Test — `imbalance` | 0.7477 | 1.1599 | 0.5073 | 0.7465 |
+| Test — `low` | 0.4397 | 0.6516 | 0.3482 | 0.4686 |
+| Test — `morning_peak` | 0.7592 | 1.0835 | 0.5470 | 0.7489 |
+| Test — `normal` | 0.6552 | 0.8955 | 0.4831 | 0.6341 |
+| Test — `peak` | 1.8591 | 2.3885 | 1.3696 | 1.8291 |
+| Test — `sudden_surge` | 0.8840 | 1.3011 | 0.6992 | 1.0647 |
+
+
