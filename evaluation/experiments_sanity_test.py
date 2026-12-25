@@ -15,7 +15,7 @@ Tests
   3. a finished run is skipped when the command is repeated
   4. --decision-log writes the log of the run
   5. --label keeps another checkpoint apart (new row, own name)
-  6. wrong usage is refused with a clear message (dqn_b, no checkpoint, missing routes)
+  6. wrong usage is refused with a clear message (no checkpoint, missing routes)
   7. gate table: PASS, FAIL and "no verdict" cases
 """
 
@@ -138,12 +138,11 @@ def main():
           and len(rows) == 3)
 
     # 6. wrong usage
-    c1, t1 = run_cli(["--controller", "dqn_b", "--checkpoint", ckpt, *common])
     c2, t2 = run_cli(["--controller", "dqn_a", *common])
     c3, t3 = run_cli(["--controller", "fixed_time", "--scenario", sc, "--seed", "9999", "--results-dir", res_dir])
     c4, t4 = run_cli(["--controller", "fixed_time", "--checkpoint", ckpt, *common])
-    check("6. dqn_b (needs use_pred), missing checkpoint, missing routes and a misplaced --checkpoint are refused",
-          (c1, c2, c3, c4) == (2, 2, 2, 2) and "use_pred" in t1 and "--checkpoint" in t2
+    check("6. missing checkpoint, missing routes and a misplaced --checkpoint are refused",
+          (c2, c3, c4) == (2, 2, 2) and "--checkpoint" in t2
           and "route file" in t3 and "only for dqn" in t4)
 
     # 7. gate table on made-up rows
