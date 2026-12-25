@@ -173,7 +173,7 @@ test outputs end in _val and _test.
 
 ## DQN-A Checkpoints & Training (`dqn_a`)
 
-- **Checkpoint (Best):** `control/checkpoints/dqn_a_best.pth` (Selected at Ep 070 via validation reward on unseen seeds 21â€“25)
+- **Checkpoint (Best):** `control/checkpoints/dqn_a_best.pth` (Selected at Ep 010 via validation reward on unseen seeds 21â€“25)
 - **Checkpoint (Final):** `control/checkpoints/dqn_a_final.pth`
 - **Logs:** `control/checkpoints/dqn_a_train_log.csv`, `control/checkpoints/dqn_a_val_log.csv`
 - **Team Drive Link:** https://drive.google.com/drive/folders/1MRXz4Owo_UVOhhvehn0ACM_I_bydru9a
@@ -186,13 +186,13 @@ test outputs end in _val and _test.
 - **Training Scenarios:** `normal`, `morning_peak`, `high`, `low`, `peak`, `sudden_surge`, `imbalance`
 - **Training Seeds:** `1â€“20`
 - **Validation Seeds:** `21â€“25` (`peak`, `sudden_surge`)
-- **Best Validation Mean Reward:** `-5261.98` (Ep 070)
+- **Best Validation Mean Reward:** `-5591.68` (Ep 010)
 
 ### Day 8 Gate Evaluation (`evaluation/run_experiments.py`, seeds 21â€“25)
 | Scenario | `dqn_a` (s) | `fixed_time` (s) | `max_pressure` (s) | Gate Result |
 |---|---:|---:|---:|---|
-| `peak` | 20.75 | 40.40 | 20.84 | PASS |
-| `sudden_surge` | 7.89 | 26.51 | 11.62 | PASS |
+| `peak` | 20.96 | 40.40 | 20.84 | PASS |
+| `sudden_surge` | 11.16 | 26.51 | 11.62 | PASS |
 
 
 ## GRU Prediction Evaluation (`prediction/gru_v1.pth`)
@@ -244,3 +244,13 @@ Evaluated on `results/runs/fixed_time` (`Train: 49,938`, `Val: 12,468`, `Test: 1
 | Test — `sudden_surge` | 0.8840 | 1.3011 | 0.6992 | 1.0647 |
 
 
+
+### GRU Validation Split (Seeds 21-25)
+
+| Model | MAE | RMSE |
+|---|---|---|
+| Persistence | 0.9249 | 1.3787 |
+| Moving Average (HA) | 0.6749 | 1.0183 |
+| **GRU v1 (ours)** | **0.4758** | **0.7227** |
+
+*On the validation split, GRU v1 reduces MAE by **48.6%** vs. Persistence and **29.5%** vs. Moving Average.*
