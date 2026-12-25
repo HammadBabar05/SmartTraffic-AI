@@ -14,8 +14,8 @@ Tests
        b. "never switch" -> every green is cut by the safety layer at 60 s
   4. random policy: no teleports, every green lasts 10-60 s, run is reproducible
   5. training mode ends at 3600 s and returns all intersections
-  6. use_pred is refused until Day 8
-  7. state length depends only on the flags (19 / 23 / 27)
+  6. use_pred: lane history and GRU prediction equal the offline pipeline on the traffic CSV
+  7. state length depends only on the flags (19 / 27 / 23 / 23 / 35)
   8. geometry: neighbours and lane directions are correct, grid edges are zero-padded
   9. neighbour queues and downstream occupancy equal the values measured in SUMO
  10. the extra features do not change the simulation (same result as flags off)
@@ -27,8 +27,10 @@ Tests
 
 import argparse
 import csv
+import glob
 import os
 import shutil
+import subprocess
 import sys
 import tempfile
 
@@ -42,6 +44,7 @@ sys.path.insert(0, ROOT)
 from analysis.explain import explain_log, parse_dirs  # noqa: E402
 from control.env import DIRECTIONS, LOG_COLUMNS, NEIGHBOUR_NORM, STATE_SIZE, TrafficEnv  # noqa: E402
 from control import env as env_module  # noqa: E402
+from prediction.dataset import load_traffic_csv  # noqa: E402
 from control.max_pressure import MaxPressureController  # noqa: E402
 
 COMPARE = ["vehicles_total", "throughput_3600s", "avg_travel_time_s", "avg_waiting_time_s",
@@ -192,20 +195,38 @@ def main():
           f"{n_decisions} decisions in total")
     env.close()
 
-    # 6. use_pred is not available yet
-    try:
-        TrafficEnv(sc, sd, use_pred=True)
-        refused = False
-    except NotImplementedError:
-        refused = True
-    check("6. use_pred is refused for now (Day 8)", refused)
+    # 6. use_pred: the env must feed the GRU exactly what it was trained on
+    tmp = tempfile.mkdtemp(prefix="envpred_")
+    subprocess.run([sys.executable, os.path.join(ROOT, "evaluation", "run_maxpressure.py"),
+                    "--scenario", sc, "--seed", str(sd), "--results-dir", tmp],
+                   check=True, capture_output=True)
+    traffic = glob.glob(os.path.join(tmp, "traffic_data_*.csv"))[0]
+    tensor, order = load_traffic_csv(traffic)              # (samples, 32, 4), alphabetical lanes
+    env = TrafficEnv(sc, sd, use_pred=True, until_empty=True)
+    obs, policy = env.reset(), make_maxpressure_policy()
+    done, compared, same = env.done, 0, order == env.pred_lanes
+    while not done and traci.simulation.getTime() < 900:
+        n = int(traci.simulation.getTime()) // 10          # samples taken so far
+        window = tensor[max(n - 12, 0):n]
+        window = np.concatenate([np.repeat(window[:1], 12 - len(window), axis=0), window])
+        offline = dict(zip(order, np.maximum(env.predictor.predict(window), 0.0)))
+        same = same and np.allclose(np.array(env.history, dtype=np.float32), tensor[max(n - 12, 0):n])
+        for tls, o in obs.items():
+            expect = np.clip([offline[l] / 25.0 for l in env.lanes[tls]], 0, 1)
+            same = same and o.shape == (27,) and np.allclose(o[19:27], expect, atol=1e-5)
+            compared += 1
+        obs, rewards, done, info = env.step(policy(env, list(env.ready)))
+    check("6. use_pred: history and predictions equal the offline CSV pipeline (lane order right)",
+          same and compared > 0, f"{compared} observations compared")
+    env.close()
+    shutil.rmtree(tmp, ignore_errors=True)
 
     # 7. state length depends only on the flags
     sizes = [TrafficEnv(sc, sd, **kw).state_size for kw in
-             ({}, {"use_neighbor": True}, {"use_spill": True},
-              {"use_neighbor": True, "use_spill": True})]
-    check("7. state length is 19 / 23 / 23 / 27 for the flag combinations",
-          sizes == [19, 23, 23, 27], f"got {sizes}")
+             ({}, {"use_pred": True}, {"use_neighbor": True}, {"use_spill": True},
+              {"use_pred": True, "use_neighbor": True, "use_spill": True})]
+    check("7. state length is 19 / 27 / 23 / 23 / 35 for the flag combinations",
+          sizes == [19, 27, 23, 23, 35], f"got {sizes}")
 
     # 8 + 9. geometry and feature values, measured at a busy moment
     env = TrafficEnv(sc, sd, use_neighbor=True, use_spill=True, until_empty=True)

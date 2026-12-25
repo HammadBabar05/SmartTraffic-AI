@@ -13,7 +13,7 @@ Variants (the flags only append features, they never change the ones before):
   flags off                    variant A, state length 19
   use_neighbor=True            + 4 neighbour queues            (variant C part)
   use_spill=True               + 4 downstream occupancies      (variant D part)
-  use_pred=True                predicted demand, added on Day 8 (raises NotImplementedError now)
+  use_pred=True                + 8 predicted vehicle counts (variant B part)
 The state length depends only on the flags, never on the grid size.
 
 Decision timing (same as MaxPressure, so the comparison is fair)
@@ -43,7 +43,11 @@ The 8 lanes are the controlled lanes of the intersection, in the order
 returned by SUMO (same order as the `approach` column of the traffic CSV).
 Extra blocks, appended in this fixed order when their flag is on
 (directions are always in the order N, E, S, W, found from the network geometry):
-  [use_pred, Day 8]   8 predicted vehicle counts, one per incoming lane
+  [use_pred]          8 predicted vehicle counts (mean of the next 60 s), one per incoming
+                      lane, same lane order as index 0-7, / 25 (capped to 0-1).
+                      The GRU (prediction/gru_v1.pth) sees the last 12 samples, one every
+                      10 s, of all 32 lanes in ALPHABETICAL lane order (the order it was
+                      trained with). During the first 120 s the oldest sample is repeated.
   [use_neighbor]      4 values: total queue (halting vehicles on all 8 incoming
                       lanes) of the neighbouring intersection in direction N, E, S, W,
                       divided by 100 and capped at 1. No neighbour (grid edge) -> 0.
@@ -85,7 +89,7 @@ The four value columns use the compact form "N:6;E:14;S:5;W:9":
   neighbour_queues      raw total queue of the neighbouring intersection; a direction
                         without neighbour is left out. Filled only with use_neighbor.
   downstream_occupancy  occupancy (0-1) of the outgoing road. Filled only with use_spill.
-  predicted_demand      empty until use_pred exists (Day 8)
+  predicted_demand      predicted vehicles on the road coming from N, E, S, W. Filled only with use_pred.
 Only values the agent could see are logged, so variant A has empty neighbour and
 downstream columns. Values are those at the moment of the decision, before the action.
 
@@ -113,6 +117,22 @@ LANES_PER_TLS = 8
 STATE_SIZE = 2 * LANES_PER_TLS + 2 + 1    # counts + queues + phase one-hot + elapsed
 LANE_NORM = 25.0                          # ~ vehicles that fit on a 200 m lane
 NEIGHBOUR_NORM = 100.0                    # a neighbour's total queue is divided by this
+HISTORY_STEPS = 12                        # GRU input: 12 samples, one every base.LOG_INTERVAL s
+_PREDICTOR = None                         # loaded once, on first use_pred environment
+
+
+def _load_predictor():
+    """The trained GRU. torch is only imported when use_pred is on."""
+    global _PREDICTOR
+    if _PREDICTOR is None:
+        from prediction.inference import TrafficPredictor
+        ckpt = os.path.join(ROOT, "prediction", "gru_v1.pth")
+        if not os.path.exists(ckpt):
+            raise FileNotFoundError(f"use_pred needs {ckpt} (download it from the team Drive)")
+        _PREDICTOR = TrafficPredictor(
+            ckpt_path=ckpt, norm_path=os.path.join(ROOT, "prediction", "normalizer.npz"),
+            device="cpu")
+    return _PREDICTOR
 DIRECTIONS = ("N", "E", "S", "W")
 LOG_COLUMNS = ["time", "intersection_id", "phase_before", "action", "phase_after",
                "queues", "predicted_demand", "neighbour_queues", "downstream_occupancy"]
@@ -235,8 +255,6 @@ class TrafficEnv:
                  decision_log=None):
         if grid != 2:
             raise NotImplementedError("the 3x3 network is added on Day 6")
-        if use_pred:
-            raise NotImplementedError("use_pred is added on Day 8")
         self.scenario = scenario
         self.seed = seed
         self.grid = grid
@@ -247,9 +265,11 @@ class TrafficEnv:
         self.gui = gui
         self.controller_name = controller_name
         self.tls_ids = list(base.INNER_TLS)
+        self.use_pred = bool(use_pred)
+        self.predictor = _load_predictor() if self.use_pred else None
         self.use_neighbor = bool(use_neighbor)
         self.use_spill = bool(use_spill)
-        self.state_size = STATE_SIZE + 4 * self.use_neighbor + 4 * self.use_spill
+        self.state_size = STATE_SIZE + LANES_PER_TLS * self.use_pred + 4 * self.use_neighbor + 4 * self.use_spill
         self.decision_log = decision_log
         self._log_file = None
         self._log_writer = None
@@ -302,6 +322,10 @@ class TrafficEnv:
         self.all_lanes = base.get_incoming_lanes()
         self.internal_lanes = base.get_internal_lanes()
         self.safety = SafetyLayer(self.tls_ids)
+        self.pred_lanes = sorted(l for lanes in self.lanes.values() for l in lanes)
+        self.free_speed = {l: traci.lane.getMaxSpeed(l) for l in self.pred_lanes}
+        self.history = []             # last HISTORY_STEPS samples, each (32 lanes, 4 features)
+        self._prediction = None
 
         if self.decision_log:
             os.makedirs(os.path.dirname(os.path.abspath(self.decision_log)), exist_ok=True)
@@ -402,6 +426,9 @@ class TrafficEnv:
             if self.steps <= base.DEMAND_END:
                 self.arrived_by_demand_end += arrived
 
+            if self.use_pred and self.steps % base.LOG_INTERVAL == 0:
+                self._record_history()
+
             for tls, lanes in self.lanes.items():
                 queue = sum(traci.lane.getLastStepHaltingNumber(l) for l in lanes)
                 wait = sum(traci.lane.getWaitingTime(l) for l in lanes)
@@ -438,11 +465,33 @@ class TrafficEnv:
             one_hot,
             np.array([elapsed], dtype=np.float32),
         ]
+        if self.use_pred:
+            predicted = self._predicted(tls)
+            parts.append(np.clip(predicted / LANE_NORM, 0.0, 1.0))
         if self.use_neighbor:
             parts.append(self._neighbour_block(tls))
         if self.use_spill:
             parts.append(self._downstream_block(tls))
         return np.concatenate(parts).astype(np.float32)
+
+    def _record_history(self):
+        """One sample, defined exactly like a row of the traffic CSV the GRU was trained on."""
+        sample = []
+        for lane in self.pred_lanes:
+            count = traci.lane.getLastStepVehicleNumber(lane)
+            speed = traci.lane.getLastStepMeanSpeed(lane) if count > 0 else self.free_speed[lane]
+            sample.append([count, traci.lane.getLastStepHaltingNumber(lane),
+                           round(speed, 2), round(traci.lane.getWaitingTime(lane), 2)])
+        self.history = (self.history + [sample])[-HISTORY_STEPS:]
+        self._prediction = None
+
+    def _predicted(self, tls):
+        """Predicted vehicle counts of the 8 lanes of tls, in the order of self.lanes[tls]."""
+        if self._prediction is None:           # computed at most once per sample
+            padded = [self.history[0]] * (HISTORY_STEPS - len(self.history)) + self.history
+            out = self.predictor.predict(np.array(padded, dtype=np.float32))
+            self._prediction = dict(zip(self.pred_lanes, np.maximum(out, 0.0)))
+        return np.array([self._prediction[l] for l in self.lanes[tls]], dtype=np.float32)
 
     def _neighbour_block(self, tls):
         """Total queue of the neighbouring intersection in direction N, E, S, W (0 if none)."""
@@ -470,6 +519,12 @@ class TrafficEnv:
             halting = [traci.lane.getLastStepHaltingNumber(l) for l in self.lanes[tls]]
             queues = {d: sum(h for h, ld in zip(halting, self.lane_dir[tls]) if ld == d)
                       for d in DIRECTIONS}
+            demand = ""
+            if self.use_pred:
+                predicted = self._predicted(tls)
+                demand = _compact({
+                    d: round(float(sum(p for p, ld in zip(predicted, self.lane_dir[tls]) if ld == d)), 2)
+                    for d in DIRECTIONS})
             neighbour = ""
             if self.use_neighbor:
                 neighbour = _compact({
@@ -482,7 +537,7 @@ class TrafficEnv:
                     for d, lanes in self.out_lanes[tls].items()})
             self._log_writer.writerow([
                 now, tls, before, action, before + 1 if action == 1 else before,
-                _compact(queues), "", neighbour, downstream])
+                _compact(queues), demand, neighbour, downstream])
         self._log_file.flush()
 
     def _close_log(self):

@@ -17,7 +17,7 @@ Usage (from repo root):
 Controllers: fixed_time, max_pressure, baselines (both), dqn_a, dqn_b, dqn_c, dqn_d.
 A DQN is played greedily (no exploration) through control/env.py until the network
 is empty, exactly like the baselines, so its run_summary.csv row is comparable.
-dqn_b, dqn_c and dqn_d need use_pred (Day 8) and are refused until it exists.
+dqn_b, dqn_c and dqn_d use use_pred, which needs prediction/gru_v1.pth (team Drive).
 
 Rows are keyed by (controller, scenario, grid, seed). Runs that already have a row are
 skipped, so an interrupted experiment can be started again with the same command.
