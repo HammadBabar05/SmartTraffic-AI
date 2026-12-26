@@ -123,9 +123,21 @@ seeds 21-25 (model selection) and, after the model is frozen, on test seeds.
 
 ## 4. DQN-A and the go/no-go gate (20 December)
 
-Not yet measured. To be filled with the DQN-A learning curve and its average
-waiting time on validation seeds for `peak` and `sudden_surge` compared with
-Fixed-Time. The gate is passed only if both are lower than Fixed-Time.
+Average waiting time (s), validation seeds 21-25, 2x2 grid, 5 seeds per
+scenario. Source: results/run_summary.csv. Training details and the chosen
+checkpoint are described in docs/DATA.md.
+
+| Scenario | Fixed-Time | MaxPressure | DQN-A | DQN-A vs Fixed-Time (% lower) | DQN-A minus MaxPressure (s) |
+|---|---:|---:|---:|---:|---:|
+| peak | 40.40 ± 3.69 | 20.84 ± 0.79 | 20.96 ± 1.65 | 48.1 | +0.12 |
+| sudden_surge | 26.51 ± 1.20 | 11.62 ± 0.96 | 11.16 ± 0.67 | 57.9 | -0.46 |
+
+DQN-A passes the gate: its average waiting time is lower than Fixed-Time in both scenarios. The gate compares DQN-A with Fixed-Time only. In `peak` and `sudden_surge`, the difference between DQN-A and MaxPressure is smaller than the seed-to-seed standard deviation, so the two are not clearly different.
+
+Learning curve: `analysis/outputs/dqn_a_learning_curve.png`.
+
+Only the scenarios `peak` and `sudden_surge` were run for the gate; the other
+scenarios are not evaluated here. Seed-to-seed spread is based on 5 seeds.
 
 ## 5. Ablation: DQN-A, DQN-B, DQN-C, DQN-D
 
