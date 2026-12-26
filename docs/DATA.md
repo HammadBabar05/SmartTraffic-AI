@@ -1,4 +1,4 @@
-﻿# Day 3 Experimental Dataset
+# Day 3 Experimental Dataset
 
 ## Experiment configuration
 
@@ -254,3 +254,15 @@ Evaluated on `results/runs/fixed_time` (`Train: 49,938`, `Val: 12,468`, `Test: 1
 | **GRU v1 (ours)** | **0.4758** | **0.7227** |
 
 *On the validation split, GRU v1 reduces MAE by **48.6%** vs. Persistence and **29.5%** vs. Moving Average.*
+
+### GRU v1 Validation Breakdown by Scenario (Seeds 21-25)
+
+| Scenario | Persistence MAE | Persistence RMSE | HA MAE | HA RMSE | GRU v1 MAE | GRU v1 RMSE |
+|---|---:|---:|---:|---:|---:|---:|
+| high | 1.0922 | 1.4248 | 0.7438 | 0.9646 | 0.5031 | 0.6601 |
+| imbalance | 0.7399 | 1.1535 | 0.5017 | 0.7334 | 0.3409 | 0.4847 |
+| low | 0.4392 | 0.6505 | 0.3426 | 0.4641 | 0.2661 | 0.3481 |
+| morning_peak | 0.7592 | 1.0836 | 0.5506 | 0.7523 | 0.3906 | 0.5286 |
+| normal | 0.6493 | 0.8877 | 0.4759 | 0.6239 | 0.3464 | 0.4546 |
+| peak | 1.8861 | 2.4035 | 1.4114 | 1.8718 | 1.0063 | 1.3686 |
+| sudden_surge | 0.8756 | 1.2851 | 0.6733 | 1.0165 | 0.4592 | 0.6780 |
