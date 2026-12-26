@@ -56,14 +56,16 @@ Extra blocks, appended in this fixed order when their flag is on
                       mean of its 2 lanes. Roads that leave the network are real
                       roads and are measured too, they are simply almost always empty.
 With use_neighbor and use_spill on, the length is 19 + 4 + 4 = 27.
-The spillback penalty in the reward (variant D) is added on Day 10 under use_spill;
-until then use_spill only adds the observation.
+use_spill also adds the spillback penalty to the reward (variant D, see Reward).
 
 Reward (per intersection, per decision interval)
 ------------------------------------------------
     reward = -mean over the seconds of the interval of
              (alpha * queue + beta * waiting_time)
 over the intersection's incoming lanes, with alpha = 1.0 and beta = 0.05.
+With use_spill, SPILL_PENALTY (lambda = 5.0) is added inside the brackets for every
+second and every outgoing internal lane (towards another intersection) whose
+occupancy is >= 0.3, the same threshold as the spillback_samples metric.
 `queue` and `waiting_time` are defined exactly as in the traffic CSV
 (halting vehicles; sum of the current waiting times of the vehicles on the lanes).
 
@@ -117,6 +119,7 @@ LANES_PER_TLS = 8
 STATE_SIZE = 2 * LANES_PER_TLS + 2 + 1    # counts + queues + phase one-hot + elapsed
 LANE_NORM = 25.0                          # ~ vehicles that fit on a 200 m lane
 NEIGHBOUR_NORM = 100.0                    # a neighbour's total queue is divided by this
+SPILL_PENALTY = 5.0                       # lambda: reward penalty per spilled outgoing lane (variant D)
 HISTORY_STEPS = 12                        # GRU input: 12 samples, one every base.LOG_INTERVAL s
 _PREDICTOR = None                         # loaded once, on first use_pred environment
 
@@ -433,6 +436,8 @@ class TrafficEnv:
                 queue = sum(traci.lane.getLastStepHaltingNumber(l) for l in lanes)
                 wait = sum(traci.lane.getWaitingTime(l) for l in lanes)
                 self._acc[tls] += self.alpha * queue + self.beta * wait
+                if self.use_spill:
+                    self._acc[tls] += SPILL_PENALTY * self._spilled_lanes(tls)
                 self._acc_n[tls] += 1
 
             self.ready = self.safety.update(now)
@@ -502,6 +507,12 @@ class TrafficEnv:
                 queue = sum(traci.lane.getLastStepHaltingNumber(l) for l in self.lanes[nb])
                 out[i] = min(queue / NEIGHBOUR_NORM, 1.0)
         return out
+
+    def _spilled_lanes(self, tls):
+        """Outgoing internal lanes of tls that are spilling back right now."""
+        return sum(traci.lane.getLastStepOccupancy(l) >= base.SPILLBACK_OCC
+                   for lanes in self.out_lanes[tls].values() for l in lanes
+                   if l in self.internal_lanes)
 
     def _downstream_block(self, tls):
         """Occupancy (0-1) of the outgoing road in direction N, E, S, W."""
