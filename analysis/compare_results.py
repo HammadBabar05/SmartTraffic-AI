@@ -23,7 +23,7 @@ SPLITS = {
     "val": {"seeds": range(21, 26), "label": "Seeds 21-25 validation", "suffix": "_val"},
     "test": {"seeds": range(101, 106), "label": "Seeds 101-105 test", "suffix": "_test"},
 }
-CONTROLLERS = 2
+ORDER = ["fixed_time", "max_pressure", "dqn_a", "dqn_b", "dqn_c", "dqn_d"]
 SCENARIOS = 7
 
 
@@ -54,20 +54,23 @@ def main():
     # Only the chosen split on the 2x2 grid; the seed-42 records are excluded.
     df = df[df["seed"].isin(seeds) & (df["grid"] == 2)].copy()
 
-    per_seed = SCENARIOS * CONTROLLERS
-    expected = len(seeds) * per_seed
-    if len(df) != expected:
-        raise ValueError(
-            f"Expected {expected} records for {split['label']}, found {len(df)}. "
-            "Check the summary before generating comparisons."
-        )
-
-    counts = df.groupby("seed").size()
-    if not (counts == per_seed).all() or len(counts) != len(seeds):
-        raise ValueError(f"Each seed must have exactly {per_seed} experiment records.")
+    # A controller is compared only when it has every scenario x seed run of the
+    # split; incomplete ones are named and left out.
+    expected = len(seeds) * SCENARIOS
+    runs = df.drop_duplicates(["controller", "scenario", "seed"]).groupby("controller").size()
+    if len(df) != runs.sum():
+        raise ValueError("run_summary.csv has duplicate runs for this split.")
+    complete = [c for c in ORDER if runs.get(c, 0) == expected]
+    for name in runs.index:
+        if name not in complete:
+            print(f"Skipped {name}: {runs[name]} of {expected} runs")
+    if not complete:
+        raise ValueError(f"No controller has all {expected} runs for {split['label']}.")
+    df = df[df["controller"].isin(complete)].copy()
+    df["controller"] = pd.Categorical(df["controller"], categories=complete, ordered=True)
 
     summary = (
-        df.groupby(["scenario", "controller"])[METRICS]
+        df.groupby(["scenario", "controller"], observed=True)[METRICS]
         .agg(["mean", "std"])
         .round(2)
     )
@@ -79,7 +82,7 @@ def main():
 
     for metric in METRICS:
         chart_data = (
-            df.groupby(["scenario", "controller"])[metric]
+            df.groupby(["scenario", "controller"], observed=True)[metric]
             .mean()
             .unstack()
         )

@@ -217,12 +217,51 @@ scenarios are not evaluated here. Seed-to-seed spread is based on 5 seeds.
 
 ## 5. Ablation: DQN-A, DQN-B, DQN-C, DQN-D
 
-Not yet measured. To be filled on test seeds with the frozen models, reported
-as measured, including results that show no improvement.
+Test seeds 101-105, 2x2 grid. Per-scenario values with standard deviations are
+in Section 2. DQN-D is not included yet.
+
+Average over the seven scenarios (lower is better):
+
+| Controller | Added input | Waiting (s) | Travel (s) | Queue (vehicles) | Spillback samples per run |
+|---|---|---:|---:|---:|---:|
+| Fixed-Time | - | 26.26 | 85.08 | 15.08 | 11.23 |
+| MaxPressure | - | 9.91 | 65.04 | 6.59 | 5.83 |
+| DQN-A | current traffic | 9.34 | 65.41 | 6.34 | 3.14 |
+| DQN-B | + predicted demand | 9.52 | 65.79 | 6.43 | 4.09 |
+| DQN-C | + neighbour queues | 9.52 | 66.00 | 6.55 | 2.31 |
+
+Paired comparisons use the same scenario and seed (35 pairs). "Lower" means the
+second controller had the lower waiting time.
+
+| Step | Waiting lower in | Travel lower in | What it shows |
+|---|---:|---:|---|
+| DQN-A to DQN-B | 9 of 35 | 6 of 35 | Prediction did not help here |
+| DQN-B to DQN-C | 23 of 35 | 22 of 35 | Better in most pairs, but the average waiting time is unchanged because of `peak` and `sudden_surge` |
+| DQN-A to DQN-C | 14 of 35 | 12 of 35 | Mixed |
+| MaxPressure to DQN-A | 31 of 35 | 15 of 35 | DQN-A lowers waiting time, not travel time |
+
+DQN-C has a lower mean waiting time than DQN-A in `low`, `normal` and
+`imbalance`, and a higher one in `high`, `peak`, `morning_peak` and
+`sudden_surge`. The largest difference is `peak` (22.33 s against 21.08 s).
+
+### Conclusion
+
+- All DQN variants are far better than Fixed-Time in every scenario.
+- Against MaxPressure, DQN-A reduces average waiting time (9.34 s against
+  9.91 s) but average travel time is not lower (65.41 s against 65.04 s).
+- Research question: adding predicted demand and neighbour queues did **not**
+  reduce average waiting time, travel time or queue compared with DQN using
+  current traffic only, on this 2x2 network.
+- The GRU itself predicts better than both baselines (Section 3). A better
+  forecast did not turn into better signal control here.
+
+These results do not show why. Each variant was trained once, so small
+differences between variants may come from training randomness.
 
 ## 6. Limitations
 
 - All results come from a simulated 2x2 SUMO network, not from real traffic.
 - Each comparison uses 5 seeds per scenario, so standard deviations are based
   on few runs.
+- Each DQN variant was trained once, with one training run.
 - The 3x3 experiment was not run, so all results are for the 2x2 network only.
