@@ -168,9 +168,11 @@ Run the Streamlit dashboard from the repository root:
 streamlit run dashboard/app.py
 ```
 
-The current dashboard skeleton uses sample traffic data for
-demonstration. It is not yet a live connection to SUMO or the final
-experiment results.
+The dashboard reads `results/run_summary.csv` for the controller comparison
+and performance views, and a traffic CSV from a SUMO run for the monitoring
+view. The prediction and decisions views read `results/predictions.csv` and
+`results/decision_log.csv`, and show clearly labelled demo data until those
+files exist. The dashboard does not run SUMO itself.
 
 ## Repository Structure
 
