@@ -134,28 +134,31 @@ else:
 st.divider()
 st.header("Latest Simulation Overview")
 
-st.caption(f"Final simulation timestamp: {latest_time:.0f} seconds")
+st.caption(
+    f"Latest snapshot with traffic present: {latest_vehicle_time:.0f} seconds "
+    f"(the run ends at {latest_time:.0f} seconds, when the network is empty)"
+)
 
 col1, col2, col3, col4 = st.columns(4)
 
 col1.metric(
     "Vehicle Count",
-    int(latest_data["vehicle_count"].sum())
+    int(latest_vehicle_data["vehicle_count"].sum())
 )
 
 col2.metric(
     "Queued Vehicles",
-    int(latest_data["queue"].sum())
+    int(latest_vehicle_data["queue"].sum())
 )
 
 col3.metric(
     "Average Speed",
-    f"{latest_data['avg_speed'].mean():.2f} m/s"
+    f"{latest_vehicle_data['avg_speed'].mean():.2f} m/s"
 )
 
 col4.metric(
     "Average Waiting Time",
-    f"{latest_data['waiting_time'].mean():.2f} sec"
+    f"{latest_vehicle_data['waiting_time'].mean():.2f} sec"
 )
 
 st.divider()
@@ -387,7 +390,7 @@ st.caption(
 st.divider()
 st.title("Controller Performance Comparison")
 st.write(
-    "Compare Fixed-Time and MaxPressure controllers "
+    "Compare Fixed-Time, MaxPressure and the DQN controllers "
     "across different traffic scenarios."
 )
 
@@ -539,14 +542,14 @@ else:
                 barmode="group",
                 error_y=f"{selected_metric}_std",
                 text=f"{selected_metric}_mean",
-                title=f"{selected_metric_label}: Fixed-Time vs MaxPressure",
+                title=f"{selected_metric_label} by controller",
                 labels={
                     "scenario": "Traffic Scenario",
                     f"{selected_metric}_mean": selected_metric_label,
                     "controller": "Controller"
                 },
                 category_orders={
-                    "controller": ["fixed_time", "max_pressure"]
+                    "controller": ["fixed_time", "max_pressure", "dqn_a", "dqn_b", "dqn_c", "dqn_d"]
                 }
             )
 

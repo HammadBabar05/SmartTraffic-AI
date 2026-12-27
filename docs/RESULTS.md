@@ -116,10 +116,76 @@ training or tuning.
 | sudden_surge | 1774.80 ± 2.86 | 1780.20 ± 0.84 | 0.3 |
 | imbalance | 1464.00 ± 1.73 | 1472.80 ± 2.05 | 0.6 |
 
+### DQN-A and DQN-B on test seeds 101-105 (final reporting only)
+
+Fixed-Time, MaxPressure, DQN-A and DQN-B, 7 scenarios x 5 seeds, mean ± std.
+The models were chosen on validation seeds only. Source: results/run_summary.csv.
+
+**Average waiting time (s)**
+
+| Scenario | Fixed-Time | MaxPressure | DQN-A | DQN-B |
+|---|---:|---:|---:|---:|
+| low | 22.81 ± 0.85 | 5.17 ± 0.31 | 4.71 ± 0.17 | 5.07 ± 0.22 |
+| normal | 22.48 ± 0.30 | 6.94 ± 0.43 | 6.23 ± 0.21 | 6.32 ± 0.22 |
+| high | 23.29 ± 0.41 | 8.74 ± 0.15 | 8.09 ± 0.12 | 8.20 ± 0.17 |
+| peak | 40.26 ± 2.57 | 21.07 ± 1.46 | 21.08 ± 1.54 | 21.48 ± 1.41 |
+| morning_peak | 23.23 ± 0.57 | 7.68 ± 0.16 | 7.08 ± 0.26 | 7.46 ± 0.19 |
+| sudden_surge | 28.49 ± 1.74 | 11.59 ± 1.08 | 11.34 ± 1.16 | 11.16 ± 0.86 |
+| imbalance | 23.24 ± 0.64 | 8.21 ± 0.08 | 6.81 ± 0.26 | 6.93 ± 0.20 |
+
+**Average travel time (s)**
+
+| Scenario | Fixed-Time | MaxPressure | DQN-A | DQN-B |
+|---|---:|---:|---:|---:|
+| low | 77.03 ± 1.19 | 56.10 ± 0.54 | 56.18 ± 0.37 | 56.69 ± 0.30 |
+| normal | 77.52 ± 0.57 | 58.90 ± 0.72 | 58.95 ± 0.54 | 59.09 ± 0.60 |
+| high | 80.43 ± 0.55 | 62.77 ± 0.37 | 62.91 ± 0.39 | 63.13 ± 0.42 |
+| peak | 110.59 ± 4.11 | 85.61 ± 2.89 | 87.54 ± 3.28 | 88.85 ± 2.88 |
+| morning_peak | 79.36 ± 0.75 | 60.69 ± 0.33 | 60.85 ± 0.71 | 61.44 ± 0.58 |
+| sudden_surge | 88.56 ± 2.43 | 67.90 ± 1.86 | 68.73 ± 2.19 | 68.40 ± 1.55 |
+| imbalance | 82.08 ± 0.81 | 63.32 ± 0.18 | 62.72 ± 0.48 | 62.90 ± 0.44 |
+
+**Average queue (vehicles)**
+
+| Scenario | Fixed-Time | MaxPressure | DQN-A | DQN-B |
+|---|---:|---:|---:|---:|
+| low | 4.39 ± 0.16 | 1.01 ± 0.06 | 0.91 ± 0.03 | 0.98 ± 0.05 |
+| normal | 7.15 ± 0.13 | 2.22 ± 0.14 | 1.99 ± 0.07 | 2.02 ± 0.07 |
+| high | 14.60 ± 0.28 | 5.42 ± 0.10 | 4.98 ± 0.08 | 5.06 ± 0.11 |
+| peak | 47.58 ± 2.16 | 25.69 ± 1.82 | 25.68 ± 1.97 | 26.03 ± 1.89 |
+| morning_peak | 9.16 ± 0.20 | 3.03 ± 0.06 | 2.78 ± 0.10 | 2.93 ± 0.07 |
+| sudden_surge | 13.40 ± 0.82 | 5.42 ± 0.52 | 5.29 ± 0.55 | 5.19 ± 0.41 |
+| imbalance | 9.30 ± 0.26 | 3.31 ± 0.02 | 2.73 ± 0.10 | 2.78 ± 0.08 |
+
+**Throughput (vehicles in 3600 s)**
+
+| Scenario | Fixed-Time | MaxPressure | DQN-A | DQN-B |
+|---|---:|---:|---:|---:|
+| low | 705.00 ± 1.73 | 709.80 ± 0.84 | 709.00 ± 0.71 | 709.40 ± 2.07 |
+| normal | 1175.00 ± 2.12 | 1180.60 ± 1.14 | 1182.00 ± 1.00 | 1181.60 ± 0.55 |
+| high | 2346.40 ± 3.21 | 2358.80 ± 1.64 | 2357.20 ± 0.84 | 2358.40 ± 2.88 |
+| peak | 4632.60 ± 23.61 | 4686.00 ± 11.64 | 4683.80 ± 12.07 | 4674.20 ± 12.95 |
+| morning_peak | 1488.20 ± 1.92 | 1491.20 ± 1.10 | 1491.80 ± 1.10 | 1491.20 ± 0.84 |
+| sudden_surge | 1774.80 ± 2.86 | 1780.20 ± 0.84 | 1779.60 ± 1.67 | 1781.40 ± 1.52 |
+| imbalance | 1464.00 ± 1.73 | 1472.80 ± 2.05 | 1472.80 ± 1.92 | 1472.00 ± 1.00 |
+
 ## 3. Prediction: GRU, Persistence, Moving Average
 
-Not yet measured. To be filled with MAE and RMSE per scenario on validation
-seeds 21-25 (model selection) and, after the model is frozen, on test seeds.
+GRU v1 (Hanzala), Persistence and Moving Average, MAE / RMSE of the mean vehicle
+count per approach over the next 60 s, validation seeds 21-25. Copied from
+docs/DATA.md. Test-seed GRU numbers in docs/DATA.md are exploratory; the final
+test numbers belong to the frozen model.
+
+| Model | MAE | RMSE |
+|---|---|---|
+| Persistence | 0.9249 | 1.3787 |
+| Moving Average (HA) | 0.6749 | 1.0183 |
+| **GRU v1 (ours)** | **0.4758** | **0.7227** |
+
+*On the validation split, GRU v1 reduces MAE by **48.6%** vs. Persistence and **29.5%** vs. Moving Average.*
+
+Per-scenario GRU validation numbers are not in docs/DATA.md yet; only the overall
+validation table is reported here.
 
 ## 4. DQN-A and the go/no-go gate (20 December)
 
@@ -149,5 +215,4 @@ as measured, including results that show no improvement.
 - All results come from a simulated 2x2 SUMO network, not from real traffic.
 - Each comparison uses 5 seeds per scenario, so standard deviations are based
   on few runs.
-- The 3x3 experiment is conditional (see docs/ROADMAP.md) and is not reported
-  here.
+- The 3x3 experiment was not run, so all results are for the 2x2 network only.
