@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.11.9-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
 ![SUMO](https://img.shields.io/badge/SUMO-1.29.0-green)
-![Status](https://img.shields.io/badge/Status-In%20Development-orange)
+![Status](https://img.shields.io/badge/Status-Finalising-yellow)
 
 ## Overview
 
@@ -67,7 +67,7 @@ on data from the SUMO network used by the controller.
 
 ### Signal Control
 
-The planned controller comparison is:
+The controller comparison is:
 
   Controller    Information used
   ------------- ----------------------------------------------------
@@ -88,9 +88,8 @@ ablation.
 
 ### Network Expansion
 
-A 3×3 network experiment is conditional on passing the 20 December
-go/no-go gate. If the gate is not passed, the 3×3 experiment is reported
-as a limitation rather than treated as completed work.
+The 3×3 network experiment from the roadmap was **not carried out**. All
+results are for the 2×2 network.
 
 ## Evaluation
 
@@ -160,19 +159,72 @@ pip install -r requirements.txt
 Install and configure SUMO 1.29.0 separately, including access to its
 TraCI and sumolib Python modules.
 
-### Dashboard
+### Trained Models
 
-Run the Streamlit dashboard from the repository root:
+Model files (`.pth`) are not in Git. Download them from the team Drive
+(link in `docs/DATA.md`) and put them here:
+
+| File | Folder |
+|---|---|
+| `gru_v1.pth` | `prediction/` |
+| `dqn_a_best.pth` to `dqn_d_best.pth` | `control/checkpoints/` |
+
+## How to Run
+
+Run all commands from the repository root. Route files are generated
+locally (`--seed` accepts a number or a range). An existing route file is
+not overwritten.
 
 ``` bash
+python simulation/make_scenarios.py --scenario all --seed 101-105
+```
+
+**Tests** (they need the seed 1 routes and `gru_v1.pth`):
+
+``` bash
+python simulation/make_scenarios.py --scenario all --seed 1
+python control/env_sanity_test.py
+python evaluation/experiments_sanity_test.py
+```
+
+**Train** a DQN variant (needs the routes of training seeds 1-20 and
+validation seeds 21-25):
+
+``` bash
+python -m control.train_dqn --tag dqn_a
+python -m control.train_dqn --use-pred --tag dqn_b
+python -m control.train_dqn --use-pred --use-neighbor --tag dqn_c
+python -m control.train_dqn --use-pred --use-neighbor --use-spill --tag dqn_d
+```
+
+Training overwrites the model and log files that have the same tag in
+`control/checkpoints/`.
+
+**Evaluate** a trained model (change `dqn_a` to the variant you want):
+
+``` bash
+python evaluation/run_experiments.py --controller dqn_a --checkpoint control/checkpoints/dqn_a_best.pth --scenario all --seed 101-105
+```
+
+Runs already listed in `results/run_summary.csv` are skipped.
+
+**Live demo** in the SUMO window:
+
+``` bash
+python control/demo_gui.py --controller dqn_a --scenario sudden_surge
+```
+
+**Dashboard:**
+
+``` bash
+python prediction/export_predictions.py
+python analysis/compare_results.py
 streamlit run dashboard/app.py
 ```
 
-The dashboard reads `results/run_summary.csv` for the controller comparison
-and performance views, and a traffic CSV from a SUMO run for the monitoring
-view. The prediction and decisions views read `results/predictions.csv` and
-`results/decision_log.csv`, and show clearly labelled demo data until those
-files exist. The dashboard does not run SUMO itself.
+The dashboard reads saved results (`results/run_summary.csv`,
+`results/predictions.csv`, `results/decision_log.csv` and a traffic CSV).
+It is not a live connection to SUMO.
 
 ## Repository Structure
 
@@ -218,15 +270,11 @@ Each member edits their assigned folders. Changes to another member's
 ownership area, shared interfaces or root files require the agreement
 specified in `docs/ROADMAP.md`.
 
-## Project Status and Schedule
+## Project Status
 
-The working period is 13--25 December 2026, with code freeze on 25
-December. The reserve period (26--30 December) is for reruns, bug fixes
-and demo rehearsal; no new features are planned.
-
-The project is currently in development. Final performance results will
-be added after the experiments are completed. See `docs/ROADMAP.md` for
-the agreed day-by-day plan, gates, interfaces and fallback plan.
+The experiments for Fixed-Time, MaxPressure and DQN-A, B and C are
+complete on the test seeds. DQN-D results are still to be added. See
+`docs/ROADMAP.md` for the original plan.
 
 ## Limitations and Exclusions
 
@@ -237,7 +285,7 @@ the agreed day-by-day plan, gates, interfaces and fallback plan.
     are outside the agreed project scope.
 -   CoLight is discussed as related work; this project uses simple
     neighbouring-queue features rather than graph attention.
--   The 3×3 experiment is conditional on passing the specified gate.
+-   The 3×3 experiment was not carried out.
 -   The project tests whether prediction and neighbouring information
     help; positive results are not guaranteed.
 
@@ -261,9 +309,27 @@ detailed comparison.
 
 ## Results
 
-Results will be added after model training, simulation and evaluation
-are complete. The short technical summary and final measured findings
-will be maintained in `docs/RESULTS.md`.
+Average over the seven scenarios, test seeds 101-105, 2×2 network
+(lower is better):
+
+| Controller | Waiting time (s) | Travel time (s) |
+|---|---:|---:|
+| Fixed-Time | 26.26 | 85.08 |
+| MaxPressure | 9.91 | 65.04 |
+| DQN-A | 9.34 | 65.41 |
+| DQN-B | 9.52 | 65.79 |
+| DQN-C | 9.52 | 66.00 |
+
+-   All three DQN variants are far better than Fixed-Time.
+-   Compared with MaxPressure, the DQN variants have slightly lower average
+    waiting time but slightly higher average travel time.
+-   Adding predicted demand (B) and neighbour queues (C) did **not**
+    improve the average over DQN-A. The effect differs between scenarios.
+-   On validation seeds 21-25 the GRU has a lower error (MAE 0.476) than
+    Historical Average (0.675) and Persistence (0.925).
+
+Per-scenario values with standard deviations are in
+[`docs/RESULTS.md`](docs/RESULTS.md).
 
 ## References
 
@@ -277,7 +343,3 @@ will be maintained in `docs/RESULTS.md`.
     https://doi.org/10.1145/3357384.3357902
 4.  Han, X. et al. (2023). *Mitigating Action Hysteresis in Traffic
     Signal Control with Traffic Predictive Reinforcement Learning.* KDD.
-
-
-
-
