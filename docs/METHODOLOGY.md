@@ -1,7 +1,7 @@
-﻿# Methodology (draft)
+﻿# Methodology
 
 Project: Intelligent Traffic Congestion Prediction and Signal Optimization.
-This draft describes the network, scenarios, controllers and metrics. The
+This document describes the network, scenarios, controllers and metrics. The
 agreed plan is in docs/ROADMAP.md; exact scenario parameters are in
 simulation/SCENARIOS.md. Results are reported only in docs/RESULTS.md.
 
@@ -25,7 +25,7 @@ is reported as measured.
 - Traffic signals only at the four inner intersections (A0, A1, B0, B1).
 - Each signal has two green phases (North-South, East-West), each followed by a
   yellow phase. There are no separate left-turn phases.
-- A 3x3 network is a conditional experiment (see ROADMAP Section 2).
+- The conditional 3x3 experiment (ROADMAP Section 2) was not carried out.
 
 Fixed-Time signal program (identical at all intersections):
 
@@ -108,11 +108,19 @@ incoming lane, the current phase and the elapsed green time, plus the extra
 inputs of the variant. Missing neighbours are zero-padded so the state size
 depends only on the variant. The reward is -(alpha * queue + beta * waiting
 time) over the incoming lanes, and variant D adds -lambda * a spillback term.
-Initial values: alpha 1.0, beta 0.05, lambda 1.0, gamma 0.95, learning rate
-1e-3, batch 64, replay buffer 50 000, target update every 500 steps, epsilon
-1.0 to 0.05 over the first 60 % of episodes, at most 150 episodes per variant.
-Tuning uses validation seeds only. The chosen model is frozen before any test
-run.
+Values used: alpha 1.0, beta 0.05, gamma 0.95, learning rate 0.001, batch 64,
+replay buffer 50 000, target update every 500 steps, hidden layers of 128 units.
+Epsilon starts at 1.0, is multiplied by 0.95 after every episode and stops at
+0.05. Each variant is trained once for 70 episodes, cycling through the seven
+scenarios and training seeds 1-20.
+
+For variant D, lambda is 5.0 (the roadmap's initial value was 1.0): for every
+second and every outgoing internal lane with occupancy of 0.3 or more, 5.0 is
+added to the term inside the brackets.
+
+Model selection: every 10 episodes the model is scored by its mean reward on
+`peak` and `sudden_surge`, validation seeds 21-25, and the best one is kept.
+The chosen model is frozen before any test run.
 
 ## 6. Metrics
 
@@ -132,8 +140,8 @@ the first 3600 s.
 
 ## 7. Evaluation protocol
 
-1. All six controllers are run on all seven scenarios and all five test seeds
-   (210 runs on the 2x2 network).
+1. The plan is to run all six controllers on all seven scenarios and all five
+   test seeds (210 runs on the 2x2 network).
 2. Results are reported as mean and standard deviation over the test seeds, per
    scenario.
 3. The ablation compares dqn_a, dqn_b, dqn_c and dqn_d in this order.
@@ -149,9 +157,9 @@ neighbour queues, downstream occupancy). `analysis/explain.py` turns each row
 into a sentence using only the logged values. No model-interpretation method is
 used.
 
-## 9. Current status of this draft
+## 9. Status
 
-- Fixed-Time and MaxPressure runs exist for training seeds 1-20, validation
-  seeds 21-25 and test seeds 101-105 on the 2x2 network (see docs/DATA.md).
-- Sections 4, 5 (DQN) and 8 describe the specification. Their results are not
-  part of this draft.
+- Test runs on seeds 101-105 are complete for Fixed-Time, MaxPressure, DQN-A,
+  DQN-B and DQN-C. DQN-D results are not included yet.
+- Results and the conclusion are in `docs/RESULTS.md`; the predictor is
+  described in `docs/PREDICTION.md`.
