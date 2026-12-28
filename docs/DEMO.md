@@ -12,7 +12,7 @@ python prediction/export_predictions.py
 ```
 
 - `prediction/gru_v1.pth` and `control/checkpoints/dqn_a_best.pth` are on the
-  demo laptop (they are not in Git).
+  demo laptop.
 - Start `streamlit run dashboard/app.py` in one terminal and keep a second one
   ready for the live simulation.
 - Run the live demo once on the same laptop the day before.
@@ -48,30 +48,32 @@ python control/demo_gui.py --controller dqn_a --scenario sudden_surge
 - Input: the last 2 minutes of 32 lanes. Output: vehicles per lane for the next
   60 s.
 - Dashboard, Prediction page: predicted against actual.
-- Validation MAE: GRU 0.476, Historical Average 0.675, Persistence 0.925.
+- Test MAE: GRU 0.428, Historical Average 0.575, Persistence 0.782.
 
 ## 5. Controller and dashboard (3 min) - Nooreza
 
 - DQN decides every 10 s: keep the phase or switch.
-- Variants: A current traffic, B adds prediction, C adds neighbour queues.
+- Variants: A current traffic, B adds prediction, C adds neighbour queues,
+  D adds downstream occupancy and a spillback penalty.
 - Pages: Performance, Ablation, Decisions (each decision as a sentence).
 
 Average waiting time on the test seeds, seven scenarios:
 
-| Fixed-Time | MaxPressure | DQN-A | DQN-B | DQN-C |
-|---:|---:|---:|---:|---:|
-| 26.26 s | 9.91 s | 9.34 s | 9.52 s | 9.52 s |
+| Fixed-Time | MaxPressure | DQN-A | DQN-B | DQN-C | DQN-D |
+|---:|---:|---:|---:|---:|---:|
+| 26.26 s | 9.91 s | 9.34 s | 9.52 s | 9.52 s | 9.75 s |
 
-- All DQN variants are far better than Fixed-Time.
+- All DQN variants are far better than Fixed-Time. Say openly that switching
+  every 10 s without AI already gives 12.17 s; DQN-A improves that to 9.34 s.
 - DQN-A has a lower waiting time than MaxPressure, but not a lower travel time
   (65.41 s against 65.04 s).
-- Prediction and neighbour information did not improve on DQN-A.
+- Prediction, neighbour and downstream information did not improve on DQN-A.
 
 ## 6. Limitations (1 min) - Nooreza
 
 - Simulation only, 2x2 grid; the 3x3 experiment was not carried out.
 - 5 test seeds per scenario, and each DQN variant was trained once.
-- DQN-D results are not included.
+- Fixed-Time was not tuned.
 
 ## Questions to prepare (everyone)
 
@@ -84,6 +86,10 @@ Our results do not show why. A possible reason is that the current queues
 already carry most of what is needed on short roads, but we did not test this.
 The GRU was also trained on Fixed-Time and MaxPressure traffic, and its
 accuracy under DQN control was not measured.
+
+**Is the gain from AI or from the short cycle?**
+Mostly from the short cycle. DQN-A still lowers waiting time from 12.17 s
+(10 s fixed green) to 9.34 s.
 
 **Why separate test seeds?**
 So that the reported results come from traffic the models were not chosen on.

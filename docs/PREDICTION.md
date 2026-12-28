@@ -27,7 +27,7 @@ of 64 units, ReLU, and an output of 32 values.
 
 Training: MSE loss, Adam, learning rate 0.001, batch size 128, 20 epochs,
 gradient clipping at 1.0, random seed 42. The epoch with the lowest validation
-MAE is kept (`gru_v1.pth`, stored on the team Drive, not in Git).
+MAE is kept (`prediction/gru_v1.pth`).
 
 ## Baselines
 
@@ -71,6 +71,8 @@ writes `results/predictions.csv` for the dashboard.
 ## Limitations
 
 - Simulated traffic from one 2x2 network only.
+- The normaliser means were computed in 32-bit precision and some are
+  inaccurate (see `docs/RESULTS.md`, Section 6).
 - The model was trained on Fixed-Time and MaxPressure traffic. Its accuracy
   under DQN control was not measured.
 - A better forecast did not improve signal control in this project

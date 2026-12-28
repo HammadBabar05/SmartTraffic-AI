@@ -159,7 +159,8 @@ used.
 
 ## 9. Status
 
-- Test runs on seeds 101-105 are complete for Fixed-Time, MaxPressure, DQN-A,
-  DQN-B and DQN-C. DQN-D results are not included yet.
+- Test runs on seeds 101-105 are complete for all six controllers (210 runs).
+- A 10 s fixed-cycle check without AI was added afterwards
+  (`evaluation/run_fixed_cycle.py`).
 - Results and the conclusion are in `docs/RESULTS.md`; the predictor is
   described in `docs/PREDICTION.md`.

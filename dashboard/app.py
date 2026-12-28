@@ -167,11 +167,11 @@ st.divider()
 st.header("Latest Vehicle Count by Intersection")
 
 st.caption(
-    f"Final simulation snapshot: {latest_time:.0f} seconds"
+    f"Latest snapshot with vehicles: {latest_vehicle_time:.0f} seconds"
 )
 
 vehicle_summary = (
-    latest_data.groupby("intersection_id", as_index=False)
+    latest_vehicle_data.groupby("intersection_id", as_index=False)
     ["vehicle_count"].sum()
 )
 
@@ -181,7 +181,7 @@ vehicle_chart = px.bar(
     y="vehicle_count",
     color="intersection_id",
     text="vehicle_count",
-    title="Final Vehicle Count at Each Intersection",
+    title="Vehicle Count at Each Intersection",
     category_orders={
         "intersection_id": sorted(df["intersection_id"].unique())
     },
@@ -206,7 +206,7 @@ st.plotly_chart(vehicle_chart, use_container_width=True)
 st.header("Latest Queue Monitoring")
 
 queue_summary = (
-    latest_data.groupby("intersection_id", as_index=False)
+    latest_queue_data.groupby("intersection_id", as_index=False)
     ["queue"].sum()
 )
 
@@ -216,7 +216,7 @@ queue_chart = px.bar(
     y="queue",
     color="intersection_id",
     text="queue",
-    title="Final Queue Length at Each Intersection",
+    title="Queue Length at Each Intersection",
     category_orders={
         "intersection_id": sorted(df["intersection_id"].unique())
     },
@@ -421,6 +421,7 @@ else:
         selected_split = st.selectbox(
             "Seed split",
             list(COMPARISON_SPLITS),
+            index=2,
             key="comparison_split"
         )
 

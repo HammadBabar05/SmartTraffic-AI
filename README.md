@@ -5,7 +5,7 @@
 ![Python](https://img.shields.io/badge/Python-3.11.9-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
 ![SUMO](https://img.shields.io/badge/SUMO-1.29.0-green)
-![Status](https://img.shields.io/badge/Status-Finalising-yellow)
+![Status](https://img.shields.io/badge/Status-Completed-green)
 
 ## Overview
 
@@ -161,8 +161,7 @@ TraCI and sumolib Python modules.
 
 ### Trained Models
 
-Model files (`.pth`) are not in Git. Download them from the team Drive
-(link in `docs/DATA.md`) and put them here:
+The trained model files are included in the repository:
 
 | File | Folder |
 |---|---|
@@ -272,8 +271,7 @@ specified in `docs/ROADMAP.md`.
 
 ## Project Status
 
-The experiments for Fixed-Time, MaxPressure and DQN-A, B and C are
-complete on the test seeds. DQN-D results are still to be added. See
+The experiments for all six controllers are complete on the test seeds. See
 `docs/ROADMAP.md` for the original plan.
 
 ## Limitations and Exclusions
@@ -319,14 +317,17 @@ Average over the seven scenarios, test seeds 101-105, 2×2 network
 | DQN-A | 9.34 | 65.41 |
 | DQN-B | 9.52 | 65.79 |
 | DQN-C | 9.52 | 66.00 |
+| DQN-D | 9.75 | 66.43 |
+| Fixed cycle, 10 s green (no AI) | 12.17 | 71.53 |
 
--   All three DQN variants are far better than Fixed-Time.
+-   All four DQN variants are far better than Fixed-Time. Most of that gain
+    comes from a short signal cycle (see the 10 s row).
 -   Compared with MaxPressure, the DQN variants have slightly lower average
     waiting time but slightly higher average travel time.
--   Adding predicted demand (B) and neighbour queues (C) did **not**
-    improve the average over DQN-A. The effect differs between scenarios.
--   On validation seeds 21-25 the GRU has a lower error (MAE 0.476) than
-    Historical Average (0.675) and Persistence (0.925).
+-   Adding predicted demand (B), neighbour queues (C) and downstream
+    information (D) did **not** improve the average over DQN-A.
+-   On test seeds 101-105 the GRU has a lower error (MAE 0.428) than
+    Historical Average (0.575) and Persistence (0.782).
 
 Per-scenario values with standard deviations are in
 [`docs/RESULTS.md`](docs/RESULTS.md).

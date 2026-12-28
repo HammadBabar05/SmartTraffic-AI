@@ -21,8 +21,8 @@ ADDS = {
     "dqn_d": "adds downstream occupancy and spillback penalty",
 }
 SPLITS = {
-    "Validation seeds 21-25": range(21, 26),
     "Test seeds 101-105 (final reporting only)": range(101, 106),
+    "Validation seeds 21-25": range(21, 26),
 }
 METRICS = {
     "avg_waiting_time_s": ("Average waiting time (s)", True),
