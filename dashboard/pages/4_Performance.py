@@ -13,8 +13,8 @@ import streamlit as st
 SUMMARY_FILE = Path(__file__).resolve().parent.parent.parent / "results" / "run_summary.csv"
 SCENARIOS = ["low", "normal", "high", "peak", "morning_peak", "sudden_surge", "imbalance"]
 SPLITS = {
-    "Validation seeds 21-25": range(21, 26),
     "Test seeds 101-105 (final reporting only)": range(101, 106),
+    "Validation seeds 21-25": range(21, 26),
     "Training seeds 1-20": range(1, 21),
 }
 # metric column -> (label, lower is better)
