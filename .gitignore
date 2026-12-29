@@ -233,3 +233,7 @@ results/traffic_data_*.csv
 # Generated batch simulation artifacts (stored in shared Drive)
 results/runs/
 simulation/routes/*_seed*.xml
+
+# Final trained models that are part of the repository
+!prediction/gru_v1.pth
+!control/checkpoints/*_best.pth
