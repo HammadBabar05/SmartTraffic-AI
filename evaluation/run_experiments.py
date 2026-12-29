@@ -58,7 +58,7 @@ VALIDATION_SEEDS = set(range(21, 26))
 
 
 def load_agent(checkpoint, state_dim, hidden_dim):
-    """Same construction as control/eval_dqn.py: DQNAgent(state_dim, 2) + load()."""
+    """DQNAgent(state_dim, 2) with the weights of the checkpoint."""
     try:
         from control.dqn_agent import DQNAgent
     except ImportError as err:

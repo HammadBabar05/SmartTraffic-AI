@@ -34,29 +34,13 @@ network, so existing route files remain valid.
 
 ## 2. Traffic scenarios
 
-Generated with `randomTrips.py` (SUMO tools). All use `--seed 42`, begin at
-0 s, end at 3600 s, and `--fringe-factor 10` so that trips start and end on the
-network boundary.
-
-| Scenario | `-p` (s between vehicles) | Vehicles | Purpose |
-|---|---|---|---|
-| low | 5 | 720 | light traffic |
-| normal | 3 | 1200 | normal traffic |
-| high | 1.5 | 2400 | heavy traffic |
-| peak | 0.75 | 4800 | stress test (Fixed-Time starts to struggle) |
+There are seven scenarios: `low`, `normal`, `high`, `peak`, `morning_peak`,
+`sudden_surge` and `imbalance`. They are described in
+[SCENARIOS.md](SCENARIOS.md). Each scenario and seed has its own route file:
 
 ```powershell
-mkdir simulation\routes
-
-python "$env:SUMO_HOME\tools\randomTrips.py" -n simulation\network\grid.net.xml -o simulation\routes\low.trips.xml    -r simulation\routes\low.rou.xml    -b 0 -e 3600 -p 5    --seed 42 --fringe-factor 10
-python "$env:SUMO_HOME\tools\randomTrips.py" -n simulation\network\grid.net.xml -o simulation\routes\normal.trips.xml -r simulation\routes\normal.rou.xml -b 0 -e 3600 -p 3    --seed 42 --fringe-factor 10
-python "$env:SUMO_HOME\tools\randomTrips.py" -n simulation\network\grid.net.xml -o simulation\routes\high.trips.xml   -r simulation\routes\high.rou.xml   -b 0 -e 3600 -p 1.5  --seed 42 --fringe-factor 10
-python "$env:SUMO_HOME\tools\randomTrips.py" -n simulation\network\grid.net.xml -o simulation\routes\peak.trips.xml   -r simulation\routes\peak.rou.xml   -b 0 -e 3600 -p 0.75 --seed 42 --fringe-factor 10
+python simulation\make_scenarios.py --scenario all --seed 1-25,101-105
 ```
-
-Verification: in every Fixed-Time run all generated vehicles reached their
-destination (`vehicles_total` equals the expected count) and there were 0
-teleports.
 
 ## 3. Running a controller
 
@@ -65,7 +49,9 @@ python evaluation\run_fixedtime.py   --scenario normal
 python evaluation\run_maxpressure.py --scenario peak
 ```
 
-Options: `--scenario low|normal|high|peak`, `--seed N`, `--gui`.
+Options: `--scenario` (any of the seven), `--seed N`, `--gui`.
+
+All experiments use the 2x2 grid. The 3x3 experiment was not carried out.
 
 Each run writes:
 

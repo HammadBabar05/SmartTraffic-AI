@@ -227,25 +227,20 @@ It is not a live connection to SUMO.
 
 ## Repository Structure
 
-The agreed target structure and ownership are:
-
 ``` text
 SmartTraffic-AI/
-├── simulation/     network and scenario generators, route files
+├── simulation/     network and scenario generators
 ├── evaluation/     controller runners and experiment scripts
-├── control/        MaxPressure, environment and DQN controller
-├── prediction/     GRU dataset, training and prediction interface
+├── control/        environment, MaxPressure, DQN and trained DQN models
+├── prediction/     GRU code and trained model
 ├── analysis/       result tables, charts and decision explanations
 ├── dashboard/      Streamlit application
 ├── docs/           roadmap, data notes, methodology and results
-├── results/        run summaries and decision logs
-├── models/         trained models (shared separately; not committed)
-└── notebooks/      notebooks and experiments
+└── results/        run summaries, predictions and decision log
 ```
 
-Large training datasets, model files and per-run CSV files are not
-committed to Git. They are shared through the team drive, with their
-location and naming documented in `docs/DATA.md`.
+Training datasets and per-run CSV files are not committed to Git. They are
+shared through the team drive (see `docs/DATA.md`).
 
 ## Team Responsibilities
 
@@ -256,7 +251,7 @@ location and naming documented in `docs/DATA.md`.
                                       `control/max_pressure.py`,
                                       `control/env.py`
 
-  Hanzala (Person 2)                  `prediction/`, `notebooks/`,
+  Hanzala (Person 2)                  `prediction/`,              
                                       `control/dqn_agent.py`,
                                       `control/train_dqn.py`
 
